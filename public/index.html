@@ -6,9 +6,7 @@
   <title>groupwatching</title>
   <meta name="description" content="Watch together: synced playback, chat and video call in one room." />
   <meta name="groupwatching" content="1" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" />
+  <link rel="preload" href="fonts/bowlby-one-400-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <script>
@@ -39,6 +37,7 @@
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
     <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
     <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
     <symbol id="i-cc" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10.5 10.2a2.5 2.5 0 1 0 0 3.6M17 10.2a2.5 2.5 0 1 0 0 3.6"/></symbol>
@@ -169,23 +168,35 @@
 
   <div id="dropZone" hidden><div><svg class="i"><use href="#i-cc"/></svg><b>Drop subtitles</b><span>.srt or .vtt, shown to everyone in the room</span></div></div>
 
-  <!-- settings: room (for everyone) + your "lil guy", shown when your camera is off -->
-  <dialog id="settings">
-    <h2>Room <span class="sub">changes it for everyone</span></h2>
-    <label class="roomRow">Name <input id="roomTitleIn" maxlength="48" /></label>
-    <div id="setThemes" class="themePick"></div>
-    <div class="avBtns"><span></span><button id="roomSave" class="pri">Save room</button></div>
-    <hr />
-    <h2>Your lil guy <span class="sub">shown when your camera is off</span></h2>
-    <div id="avPreview"></div>
-    <div class="avRows">
-      <div class="swRow"><span>Color</span><div class="sws" id="av_body" role="radiogroup" aria-label="Color"></div></div>
-      <div class="swRow"><span>Background</span><div class="sws" id="av_bg" role="radiogroup" aria-label="Background"></div></div>
-      <div><span>Hat / extra</span><button class="icon" data-k="acc" data-step="-1" aria-label="Previous hat"><svg class="i"><use href="#i-left"/></svg></button><b id="av_acc"></b><button class="icon" data-k="acc" data-step="1" aria-label="Next hat"><svg class="i"><use href="#i-right"/></svg></button></div>
-      <div><span>Eyes</span><button class="icon" data-k="eyes" data-step="-1" aria-label="Previous eyes"><svg class="i"><use href="#i-left"/></svg></button><b id="av_eyes"></b><button class="icon" data-k="eyes" data-step="1" aria-label="Next eyes"><svg class="i"><use href="#i-right"/></svg></button></div>
+  <!-- settings: your lil guy (shown when your camera is off) + room (name and look, for everyone) -->
+  <dialog id="settings" aria-label="Settings">
+    <div class="setTabs" role="tablist">
+      <button type="button" role="tab" id="tabGuy" aria-controls="paneGuy" aria-selected="true">Your lil guy</button>
+      <button type="button" role="tab" id="tabRoom" aria-controls="paneRoom" aria-selected="false">Room</button>
+      <button type="button" class="icon setClose" id="setClose" aria-label="Close settings"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
-    <div class="avBtns"><button id="avRandom"><svg class="i"><use href="#i-dice"/></svg>Randomize</button><span></span><button id="avCancel">Cancel</button><button id="avSave" class="pri">Save lil guy</button></div>
-    <hr />
+    <section class="setPane" id="paneGuy" role="tabpanel" aria-labelledby="tabGuy">
+      <div class="guyGrid">
+        <div class="guyStage">
+          <div class="guyCard"><div id="avPreview"></div><div class="plate" id="avPlate"></div></div>
+          <button type="button" id="avRandom"><svg class="i"><use href="#i-dice"/></svg>Surprise me</button>
+        </div>
+        <div class="guyParts">
+          <div class="part"><h2 id="hBody">Colour</h2><div class="sws balls" id="av_body" role="radiogroup" aria-labelledby="hBody"></div></div>
+          <div class="part"><h2 id="hBg">Background</h2><div class="sws bgs" id="av_bg" role="radiogroup" aria-labelledby="hBg"></div></div>
+          <div class="part"><h2 id="hAcc">Hat</h2><div class="opts" id="av_acc" role="radiogroup" aria-labelledby="hAcc"></div></div>
+          <div class="part"><h2 id="hEyes">Eyes</h2><div class="opts" id="av_eyes" role="radiogroup" aria-labelledby="hEyes"></div></div>
+          <div class="part"><h2 id="hMouth">Mouth</h2><div class="opts" id="av_mouth" role="radiogroup" aria-labelledby="hMouth"></div></div>
+        </div>
+      </div>
+    </section>
+    <div class="setFoot" id="footGuy"><p class="note">Shown on your call square when your camera is off. Your colour is also your name colour in chat.</p><button type="button" id="avCancel">Cancel</button><button type="button" id="avSave" class="pri">Save lil guy</button></div>
+    <section class="setPane" id="paneRoom" role="tabpanel" aria-labelledby="tabRoom" hidden>
+      <p class="note">These change the room for everyone in it.</p>
+      <label class="roomRow">Room name <input id="roomTitleIn" maxlength="48" /></label>
+      <div class="roomRow">Look<div id="setThemes" class="themePick"></div></div>
+    </section>
+    <div class="setFoot" id="footRoom" hidden><p class="note"></p><button type="button" id="roomCancel">Cancel</button><button type="button" id="roomSave" class="pri">Save room</button></div>
     <p class="legal"><a href="/terms.html" target="_blank">Terms</a> · <a href="#" class="reportLink">Report this room</a> · <a class="contactLink" href="mailto:hello@groupwatching.xyz">Contact</a></p>
   </dialog>
 

@@ -401,7 +401,33 @@ function addMsg(m) {
   box.appendChild(d);
   if (stick) box.scrollTop = box.scrollHeight;
 }
-socket.on('chat', addMsg);
+socket.on('chat', (m) => {
+  const rain = !m.system && /^\/makeitrain\s+\S/i.test(m.text || '');
+  if (rain) { makeItRain(m.text.replace(/^\/makeitrain\s+/i, ''), m.fromId); m = { ...m, text: m.text.replace(/^\/makeitrain\s+/i, '') }; }
+  addMsg(m);
+});
+
+// /makeitrain <text>: the text falls across everyone's screen, in the sender's colour.
+let rains = 0;
+function makeItRain(text, fromId) {
+  text = text.trim().slice(0, 40);
+  if (!text || rains >= 3) return;
+  rains++;
+  const box = $('#rain') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'rain' }));
+  box.setAttribute('aria-hidden', 'true');
+  const c = colorOf(fromId), n = text.length > 12 ? 24 : 36, rnd = (a, b) => a + Math.random() * (b - a);
+  let last = 0;
+  for (let i = 0; i < n; i++) {
+    const sp = document.createElement('span');
+    sp.textContent = text;
+    const delay = rnd(0, 2.2), dur = rnd(2.4, 4.2);
+    last = Math.max(last, delay + dur);
+    sp.style.cssText = `left:${rnd(-5, 95)}%;--sz:${rnd(20, 56) | 0}px;--delay:${delay}s;--dur:${dur}s;--dx:${rnd(-8, 8)}vw;--r0:${rnd(-25, 25)}deg;--r1:${rnd(-40, 40)}deg;--y:${rnd(10, 80)}%` + (c ? `;--uc:${c}` : '');
+    box.appendChild(sp);
+    setTimeout(() => sp.remove(), (delay + dur) * 1000 + 100);
+  }
+  setTimeout(() => { rains--; }, last * 1000 + 150);
+}
 // ---------------- emoji ----------------
 const EMOJI = {
   Faces: '😀 😂 🤣 😊 😍 🥰 😘 😎 🤩 🥳 😏 😅 😭 😢 😡 🤯 😱 😴 🤔 🙄 😬 🤐 😇 🤗 🫠 💀 👻 🤡',
@@ -430,6 +456,12 @@ pop.addEventListener('click', (e) => {
   inp.focus();
   inp.setSelectionRange(a + em.length, a + em.length);
 });
+$('#chatIn').addEventListener('input', () => {
+  const v = $('#chatIn').value, show = v.startsWith('/') && '/makeitrain'.startsWith(v.split(' ')[0].toLowerCase());
+  let h = $('#cmdHint');
+  if (show && !h) { h = document.createElement('div'); h.id = 'cmdHint'; h.innerHTML = '<b>/makeitrain</b> wow &nbsp;·&nbsp; makes your words rain on everyone\'s screen'; $('#chatForm').before(h); }
+  if (!show) h?.remove();
+});
 const setPop = (open) => { pop.hidden = !open; $('#emojiBtn').classList.toggle('on', open); };
 $('#emojiBtn').onclick = () => setPop(pop.hidden);
 document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !e.target.closest('#emojiPop, #emojiBtn')) setPop(false); });
@@ -441,6 +473,7 @@ $('#chatForm').onsubmit = (e) => {
   const v = withEmoji($('#chatIn').value.trim());
   if (v) socket.emit('chat', v);
   $('#chatIn').value = '';
+  $('#cmdHint')?.remove();
 };
 socket.on('users', (list) => {
   users = list;
@@ -751,10 +784,13 @@ document.addEventListener('pointermove', () => {
 // ======================================================================
 // ---------------- avatars ("lil guys") shown when a camera is off ----------------
 const AV = {
-  bg: ['#3a3a3a', '#2f3e46', '#3d2c3e', '#2c3e2f', '#3e3a2c', '#2c343e', '#40302a', '#263238'],
-  body: ['#8ecae6', '#ffb703', '#fb8500', '#90be6d', '#f28482', '#cdb4db', '#a8dadc', '#e9c46a', '#b5e48c', '#ffafcc'],
-  acc: ['none', 'cap', 'beanie', 'headphones', 'bow', 'antenna', 'crown', 'glasses'],
-  eyes: ['dots', 'happy', 'sleepy', 'wink'],
+  // backgrounds: deep lane-night tones, plus one light maple
+  bg: ['#1c2340', '#2a1838', '#123236', '#3a1a20', '#2b2a1a', '#202227', '#163024', '#e9d6b0'],
+  // person colours (bowling balls); also the name colour in chat, the tile outline and the name plate
+  body: ['#ff4d5e', '#ff8a2b', '#ffc53d', '#9be35a', '#3fe0b0', '#35c8ff', '#4f7bff', '#a07bff', '#ff5cc8', '#ff8f7a'],
+  acc: ['none', 'cap', 'beanie', 'headphones', 'crown', 'party hat', 'bowler hat', 'antenna'],
+  eyes: ['dots', 'happy', 'sleepy', 'wink', 'shades', 'wide'],
+  mouth: ['smile', 'grin', 'flat', 'oh', 'tongue', 'none'],
 };
 const AV_KEYS = Object.keys(AV);
 const randomAvatar = () => Object.fromEntries(AV_KEYS.map((k) => [k, (Math.random() * AV[k].length) | 0]));
@@ -764,30 +800,47 @@ function cleanAvatar(a) {
   for (const k of AV_KEYS) { const n = Number.isInteger(a?.[k]) ? a[k] : 0; o[k] = ((n % AV[k].length) + AV[k].length) % AV[k].length; }
   return o;
 }
-function avatarSvg(a) {
+// The lil guy: a bowling pin in the person's colour, with pin stripes on the neck.
+// view 'full' = the whole figure standing on the bottom edge (call tiles, preview);
+// view 'head' = a close crop of the head (option thumbnails in settings).
+const PIN = 'M50 18C61 18 68 26 68 37C68 45 63 50 60.5 55C59.5 58 59.6 61 61.5 64C70 72 78 82 78 104L22 104C22 82 30 72 38.5 64C40.4 61 40.5 58 39.5 55C37 50 32 45 32 37C32 26 39 18 50 18Z';
+function avatarSvg(a, view = 'full') {
   a = cleanAvatar(a);
-  const body = AV.body[a.body], ink = '#222';
+  const body = AV.body[a.body], ink = '#16121f', paper = '#f7f3ea';
   const eyes = {
-    dots: `<circle cx="43" cy="40" r="2.6" fill="${ink}"/><circle cx="57" cy="40" r="2.6" fill="${ink}"/>`,
-    happy: `<path d="M40 41q3-4 6 0M54 41q3-4 6 0" stroke="${ink}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
-    sleepy: `<path d="M40 40h6M54 40h6" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>`,
-    wink: `<circle cx="43" cy="40" r="2.6" fill="${ink}"/><path d="M54 41q3-4 6 0" stroke="${ink}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+    dots: `<circle cx="43.5" cy="36" r="2.8" fill="${ink}"/><circle cx="56.5" cy="36" r="2.8" fill="${ink}"/>`,
+    happy: `<path d="M40.5 37.5q3-4.5 6 0M53.5 37.5q3-4.5 6 0" stroke="${ink}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+    sleepy: `<path d="M40.5 36.5q3 2 6 0M53.5 36.5q3 2 6 0" stroke="${ink}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+    wink: `<circle cx="43.5" cy="36" r="2.8" fill="${ink}"/><path d="M53.5 37.5q3-4.5 6 0" stroke="${ink}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+    shades: `<path d="M36.5 32.5h27v3.5q0 5-5 5h-3q-3.5 0-4.5-4h-2q-1 4-4.5 4h-3q-5 0-5-5z" fill="${ink}"/><path d="M39.5 34.5l3 0" stroke="#fff6" stroke-width="1.4" stroke-linecap="round"/>`,
+    wide: `<circle cx="43.5" cy="35.5" r="4.6" fill="${paper}"/><circle cx="56.5" cy="35.5" r="4.6" fill="${paper}"/><circle cx="44.5" cy="36.3" r="2.3" fill="${ink}"/><circle cx="57.5" cy="36.3" r="2.3" fill="${ink}"/>`,
   }[AV.eyes[a.eyes]];
-  const acc = {
+  const mouth = {
+    smile: `<path d="M45.5 44q4.5 3.8 9 0" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+    grin: `<path d="M44.5 43h11q0 6-5.5 6t-5.5-6z" fill="${ink}"/>`,
+    flat: `<path d="M46.5 45h7" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>`,
+    oh: `<ellipse cx="50" cy="45.5" rx="2.4" ry="2.8" fill="${ink}"/>`,
+    tongue: `<path d="M45 43h10q0 5.5-5 5.5t-5-5.5z" fill="${ink}"/><path d="M47.6 46.6q2.4 3.6 4.8 0z" fill="#ff7a93"/>`,
     none: '',
-    cap: `<path d="M30 31q20-24 40 0z" fill="#e63946"/><rect x="50" y="28" width="27" height="5" rx="2" fill="#c1121f"/>`,
-    beanie: `<path d="M30 33q20-28 40 0z" fill="#457b9d"/><rect x="29" y="29" width="42" height="6" rx="3" fill="#1d3557"/><circle cx="50" cy="12" r="4.5" fill="#f1faee"/>`,
-    headphones: `<path d="M28 42q0-26 22-26t22 26" stroke="${ink}" stroke-width="4" fill="none"/><rect x="23" y="36" width="9" height="14" rx="3" fill="${ink}"/><rect x="68" y="36" width="9" height="14" rx="3" fill="${ink}"/>`,
-    bow: `<path d="M62 24l11-7v14zM62 24l-11-7v14z" fill="#ff4d6d"/><circle cx="62" cy="24" r="3" fill="#c9184a"/>`,
-    antenna: `<path d="M50 20V7" stroke="${ink}" stroke-width="2.5"/><circle cx="50" cy="6" r="4" fill="#e63946"/>`,
-    crown: `<path d="M35 26l3-14 7 8 5-11 5 11 7-8 3 14z" fill="#ffd60a" stroke="#c9a000" stroke-width="1"/>`,
-    glasses: `<circle cx="43" cy="40" r="6.5" stroke="${ink}" stroke-width="2" fill="#fff3"/><circle cx="57" cy="40" r="6.5" stroke="${ink}" stroke-width="2" fill="#fff3"/><path d="M49.5 40h1" stroke="${ink}" stroke-width="2"/>`,
+  }[AV.mouth[a.mouth]];
+  const top = {
+    none: '',
+    cap: `<path d="M33 29Q33 14 50 14T67 29z" fill="${paper}"/><path d="M50 25.5h19.5a3 3 0 0 1 0 6H50z" fill="${ink}"/><circle cx="50" cy="14.5" r="2" fill="${ink}"/>`,
+    beanie: `<path d="M32.5 30Q32.5 12 50 12T67.5 30z" fill="${ink}"/><rect x="31" y="25.5" width="38" height="7" rx="3.5" fill="${paper}"/><circle cx="50" cy="10.5" r="4" fill="${paper}"/>`,
+    headphones: `<path d="M30.5 38Q30.5 14.5 50 14.5T69.5 38" stroke="${ink}" stroke-width="4" fill="none"/><rect x="26" y="31" width="8.5" height="14" rx="3.5" fill="${ink}"/><rect x="65.5" y="31" width="8.5" height="14" rx="3.5" fill="${ink}"/>`,
+    crown: `<path d="M36.5 22.5l1.5-13 6.5 6 5.5-9 5.5 9 6.5-6 1.5 13z" fill="#ffc53d" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>`,
+    'party hat': `<path d="M41.5 21L50 1.5 58.5 21z" fill="${paper}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/><path d="M45.3 12.3l7.5 2.6M43 17.6l12.6 2.4" stroke="${ink}" stroke-width="1.8"/><circle cx="50" cy="2.5" r="2.8" fill="${ink}"/>`,
+    'bowler hat': `<path d="M38 22Q38 7 50 7T62 22z" fill="${ink}"/><ellipse cx="50" cy="22" rx="18" ry="3.6" fill="${ink}"/><path d="M38.5 18.5h23" stroke="${paper}" stroke-width="2"/>`,
+    antenna: `<path d="M50 19V7" stroke="${ink}" stroke-width="2.4"/><circle cx="50" cy="5.5" r="4" fill="${paper}" stroke="${ink}" stroke-width="2"/>`,
   }[AV.acc[a.acc]];
-  // Whole figure always visible (hats included), centered, standing on the bottom edge.
+  // pin stripes, clipped to the neck; a soft highlight on the head
+  const pin = `<path d="${PIN}" fill="${body}"/>` +
+    `<path d="M39.6 56.2h20.8l-.4 3H40zM40.2 61.6h19.6l.8 3H39.4z" fill="${paper}" opacity=".92"/>` +
+    `<ellipse cx="41.5" cy="28" rx="3.2" ry="5.5" transform="rotate(28 41.5 28)" fill="#fff" opacity=".22"/>`;
+  const box = view === 'head' ? '23 0 54 54' : '-6 -4 112 104';
   // The background rect is huge and overflow is visible, so it fills any tile shape around the figure.
-  return `<svg viewBox="-10 -12 120 112" preserveAspectRatio="xMidYMax meet" style="overflow:visible" xmlns="http://www.w3.org/2000/svg"><rect x="-2000" y="-2000" width="4100" height="4100" fill="${AV.bg[a.bg]}"/>` +
-    `<path d="M18 100c0-22 14-34 32-34s32 12 32 34z" fill="${body}"/><circle cx="50" cy="40" r="20" fill="${body}"/>` +
-    `${eyes}${acc}</svg>`;
+  return `<svg viewBox="${box}" preserveAspectRatio="${view === 'head' ? 'xMidYMid' : 'xMidYMax'} meet" style="overflow:visible" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
+    `<rect x="-2000" y="-2000" width="4100" height="4100" fill="${AV.bg[a.bg]}"/>${pin}${eyes}${mouth}${top}</svg>`;
 }
 let myAvatar;
 // A new random lil guy every time you enter (server makes the color unique in the room),
@@ -836,6 +889,34 @@ function applyVolumes() {
     t.video.volume = Math.max(0, Math.min(1, callVol * pv));
   }
 }
+// ---------------- who's talking: their name plate lights up ----------------
+// Each person's audio feeds an analyser (nothing is played through it); a loop checks the level ~8x a second.
+const levels = new Map(); // userId -> { src, an, buf, until }
+function watchLevel(id, src) {
+  unwatchLevel(id);
+  const an = audioCtx.createAnalyser(); an.fftSize = 512;
+  src.connect(an);
+  levels.set(id, { src, an, buf: new Float32Array(an.fftSize), until: 0 });
+}
+function unwatchLevel(id) {
+  const l = levels.get(id); if (!l) return;
+  try { l.src.disconnect(l.an); } catch {}
+  levels.delete(id);
+  tiles.get(id)?.tile.classList.remove('talking');
+}
+setInterval(() => {
+  const now = performance.now();
+  for (const [id, l] of levels) {
+    l.an.getFloatTimeDomainData(l.buf);
+    let sum = 0; for (const v of l.buf) sum += v * v;
+    const muted = id === myId ? !local.audio : !users.find((u) => u.id === id)?.mic;
+    if (!muted && Math.sqrt(sum / l.buf.length) > 0.02) l.until = now + 350; // short hold so the light doesn't flicker
+    tiles.get(id)?.tile.classList.toggle('talking', now < l.until);
+  }
+}, 120);
+// Audio contexts start suspended until the page gets a click.
+addEventListener('pointerdown', () => audioCtx?.state === 'suspended' && audioCtx.resume().catch(() => {}));
+
 // Wrap a raw mic track: raw -> gain -> new track (the one that gets sent).
 function gainTrack(raw) {
   try {
@@ -846,6 +927,7 @@ function gainTrack(raw) {
     const dest = audioCtx.createMediaStreamDestination();
     src.connect(gain).connect(dest);
     micChain = { src, gain };
+    watchLevel(myId, src);
     return dest.stream.getAudioTracks()[0];
   } catch { micChain = null; return raw; }
 }
@@ -865,6 +947,7 @@ function ensureTile(id) {
   avatar.className = 'avatar';
   const label = document.createElement('div');
   label.className = 'lbl';
+  label.innerHTML = '<span class="nm"></span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>';
   const micOff = document.createElement('div');
   micOff.className = 'micOff';
   micOff.innerHTML = ICON.mic;
@@ -917,7 +1000,7 @@ function renderTiles() {
     t.tile.classList.toggle('novid', !camOn);
     updateAr(t);
     t.micOff.hidden = !u.inCall || (me ? !!local.audio : u.mic);
-    t.label.textContent = (me ? 'You' : u.name) + (u.inCall ? '' : ' · not in call');
+    t.label.firstChild.textContent = (me ? 'You' : u.name) + (u.inCall ? '' : ' · not in call');
     const av = JSON.stringify(me ? myAvatar : cleanAvatar(u.avatar));
     if (t.avKey !== av) { t.avKey = av; t.avatar.innerHTML = avatarSvg(JSON.parse(av)); }
     t.tile.style.setProperty('--uc', AV.body[JSON.parse(av).body]);
@@ -971,7 +1054,7 @@ const pending = { audio: false, video: false };
 function stopDevice(kind) {
   for (const tr of opened[kind]) { tr.onended = null; tr.stop(); localStream.removeTrack(tr); }
   opened[kind].clear();
-  if (kind === 'audio' && micChain) { micChain.src.disconnect(); micChain.gain.disconnect(); micChain = null; }
+  if (kind === 'audio' && micChain) { micChain.src.disconnect(); micChain.gain.disconnect(); micChain = null; unwatchLevel(myId); }
   local[kind] = null;
 }
 
@@ -1031,6 +1114,9 @@ function createPeer(id, initiator) {
   pc.onicecandidate = (e) => e.candidate && socket.emit('rtc-signal', { to: id, data: { candidate: e.candidate } });
   pc.ontrack = (e) => {
     if (!peer.stream.getTracks().includes(e.track)) peer.stream.addTrack(e.track);
+    if (e.track.kind === 'audio') {
+      try { audioCtx ||= new AudioContext(); watchLevel(id, audioCtx.createMediaStreamSource(new MediaStream([e.track]))); } catch {}
+    }
     t.video.play?.().catch(() => {});
   };
   pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) dropPeer(id); };
@@ -1046,6 +1132,7 @@ function dropPeer(id) {
   if (!p) return;
   p.pc.close();
   peers.delete(id);
+  unwatchLevel(id);
   const t = tiles.get(id);
   if (t) t.video.srcObject = null;
 }
@@ -1100,25 +1187,39 @@ $('#callBtn').onclick = () => (inCall ? leaveCall() : joinCall());
 let draftAvatar = null;
 function renderSettings() {
   $('#avPreview').innerHTML = avatarSvg(draftAvatar);
-  for (const k of ['acc', 'eyes']) $(`#av_${k}`).textContent = AV[k][draftAvatar[k]];
-  for (const k of ['body', 'bg']) {
+  const card = $('.guyCard'); card.style.setProperty('--uc', AV.body[draftAvatar.body]);
+  $('#avPlate').textContent = $('#nameIn').value.trim() || 'You';
+  for (const k of AV_KEYS) {
     const box = $(`#av_${k}`); box.textContent = '';
-    AV[k].forEach((c, i) => {
+    AV[k].forEach((v, i) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'sw' + (i === draftAvatar[k] ? ' sel' : '');
-      b.style.background = c; b.dataset.k = k; b.dataset.pick = i;
-      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === draftAvatar[k]);
-      b.setAttribute('aria-label', `${k === 'bg' ? 'Background' : 'Color'} ${i + 1}`);
+      const on = i === draftAvatar[k];
+      b.type = 'button'; b.dataset.k = k; b.dataset.pick = i;
+      b.className = (k === 'body' || k === 'bg' ? 'sw' : '') + (on ? ' sel' : '');
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on);
+      if (k === 'body' || k === 'bg') { b.style.background = v; b.setAttribute('aria-label', `${k === 'bg' ? 'Background' : 'Colour'} ${i + 1}`); }
+      else { b.innerHTML = avatarSvg({ ...draftAvatar, [k]: i }, 'head'); b.setAttribute('aria-label', v); b.title = v[0].toUpperCase() + v.slice(1); }
       box.appendChild(b);
     });
   }
 }
-$('#settingsBtn').onclick = () => { draftAvatar = { ...myAvatar }; renderSettings(); $('#settings').showModal(); };
+function setTab(which) {
+  const guy = which === 'guy';
+  $('#tabGuy').setAttribute('aria-selected', guy); $('#tabRoom').setAttribute('aria-selected', !guy);
+  $('#paneGuy').hidden = $('#footGuy').hidden = !guy;
+  $('#paneRoom').hidden = $('#footRoom').hidden = guy;
+}
+$('#tabGuy').onclick = () => setTab('guy');
+$('#tabRoom').onclick = () => setTab('room');
+$('.setTabs').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const r = $('#tabGuy').getAttribute('aria-selected') === 'true'; setTab(r ? 'room' : 'guy'); $(r ? '#tabRoom' : '#tabGuy').focus(); }
+});
+$('#setClose').onclick = () => $('#settings').close();
+$('#settingsBtn').onclick = () => { draftAvatar = { ...myAvatar }; renderSettings(); setTab('guy'); $('#settings').showModal(); };
 $('#settings').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-k]'); if (!btn) return;
-  const { step, k, pick } = btn.dataset;
-  if (pick != null) { draftAvatar[k] = +pick; renderSettings(); }
-  else if (step) { draftAvatar[k] = (draftAvatar[k] + +step + AV[k].length) % AV[k].length; renderSettings(); }
+  draftAvatar[btn.dataset.k] = +btn.dataset.pick; renderSettings();
+  $(`#av_${btn.dataset.k} button.sel`)?.focus();
 });
 $('#avRandom').onclick = () => { draftAvatar = randomAvatar(); renderSettings(); };
 $('#avSave').onclick = () => {
@@ -1130,21 +1231,20 @@ $('#avSave').onclick = () => {
   renderTiles();
 };
 $('#avCancel').onclick = () => $('#settings').close();
+$('#roomCancel').onclick = () => $('#settings').close();
 
 // ======================================================================
 // Join
 // ======================================================================
 // ---------------- room name + theme ----------------
 const THEMES = [
-  { id: 'classic', name: 'Classic', sw: ['#111', '#2b2b2b', '#2a6'] },
-  { id: 'midnight', name: 'Midnight', sw: ['#0b1020', '#18223f', '#6b8cff'] },
-  { id: 'cinema', name: 'Cinema', sw: ['#100606', '#2a1111', '#e0b24a'] },
-  { id: 'forest', name: 'Forest', sw: ['#0c140f', '#1a2e22', '#7ccf7c'] },
-  { id: 'synthwave', name: 'Synthwave', sw: ['#140a24', '#29164a', '#d6247f'] },
-  { id: 'cozy', name: 'Cozy', sw: ['#1a140f', '#33271d', '#f0a656'] },
-  { id: 'light', name: 'Light', sw: ['#eef0f3', '#ffffff', '#1f9d55'] },
+  { id: 'strike', name: 'Strike' },
+  { id: 'cosmic', name: 'Cosmic' },
+  { id: 'arcade', name: 'Arcade' },
+  { id: 'diner', name: 'Diner' },
+  { id: 'maple', name: 'Maple' },
 ];
-const applyTheme = (id) => { document.documentElement.dataset.theme = THEMES.some((t) => t.id === id) ? id : 'classic'; };
+const applyTheme = (id) => { document.documentElement.dataset.theme = THEMES.some((t) => t.id === id) ? id : 'strike'; };
 const slugify = (t) => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
 
@@ -1164,7 +1264,7 @@ function themePicker(box, selected, onPick) {
   }
 }
 
-let roomSlug = null, roomMeta = { title: 'groupwatching', theme: 'classic' };
+let roomSlug = null, roomMeta = { title: 'groupwatching', theme: 'strike' };
 function applyMeta(m) {
   if (!m) return;
   roomMeta = m;
@@ -1175,7 +1275,7 @@ function applyMeta(m) {
 socket.on('meta', applyMeta);
 
 // Join screen: new room → pick a theme; existing room → show its name + theme.
-let joinTheme = 'classic', infoT = null, infoReq = 0;
+let joinTheme = 'strike', infoT = null, infoReq = 0;
 themePicker($('#joinThemes'), joinTheme, (id) => { joinTheme = id; applyTheme(id); });
 async function checkRoom() {
   const raw = $('#roomIn').value.trim(), slug = slugify(raw), req = ++infoReq;

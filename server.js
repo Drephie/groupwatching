@@ -61,7 +61,7 @@ const io = new Server(server, { maxHttpBufferSize: 3e6 }); // room-wide subtitle
 const rooms = new Map();
 
 // Room name + theme. Kept after everyone leaves (until the server restarts), so a room keeps its look.
-const THEMES = ['classic', 'midnight', 'cinema', 'forest', 'synthwave', 'cozy', 'light'];
+const THEMES = ['strike', 'cosmic', 'arcade', 'diner', 'maple'];
 const roomMeta = new Map(); // slug -> { title, theme }
 const cleanTitle = (t) => String(t || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 48);
 const cleanTheme = (t) => (THEMES.includes(t) ? t : null);
@@ -91,7 +91,7 @@ const BODY_COLORS = 10; // size of the client's body-color palette (a person's c
 
 function cleanAvatar(a) {
   const o = {};
-  for (const k of ['bg', 'body', 'acc', 'eyes']) { const n = a?.[k]; o[k] = Number.isInteger(n) && n >= 0 && n < 50 ? n : 0; }
+  for (const k of ['bg', 'body', 'acc', 'eyes', 'mouth']) { const n = a?.[k]; o[k] = Number.isInteger(n) && n >= 0 && n < 50 ? n : 0; }
   return o;
 }
 
@@ -147,7 +147,7 @@ io.on('connection', (socket) => {
     roomName = slugify(rn) || 'lobby';
     room = getRoom(roomName);
     // first one in (ever) names the room and picks its theme
-    if (!roomMeta.has(roomName)) roomMeta.set(roomName, { title: cleanTitle(title) || roomName, theme: cleanTheme(theme) || 'classic' });
+    if (!roomMeta.has(roomName)) roomMeta.set(roomName, { title: cleanTitle(title) || roomName, theme: cleanTheme(theme) || 'strike' });
     // Everyone gets their own color, unless they picked their lil guy themselves (then it's kept as is).
     avatar = cleanAvatar(avatar);
     if (!custom) {
