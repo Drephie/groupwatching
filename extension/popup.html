@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  body { width: 340px; margin: 0; padding: 10px; background: #181818; color: #ddd; font: 13px system-ui, sans-serif; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  button { background: #333; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+  button:hover { background: #444; }
+  .main { width: 100%; padding: 8px; background: #2a6; border-color: #3b7; font-weight: 600; }
+  .muted { color: #888; font-size: 12px; }
+  .warn { color: #e9a23b; }
+  ul { list-style: none; padding: 0; margin: 6px 0; max-height: 220px; overflow-y: auto; }
+  li { display: flex; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid #2a2a2a; }
+  li code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .tag { font-size: 10px; background: #333; padding: 1px 5px; border-radius: 3px; }
+  section { margin-top: 12px; }
+</style>
+</head>
+<body>
+  <h1>groupwatching Sync</h1>
+  <div id="room" class="muted"></div>
+  <section><button id="watch" class="main">Watch this tab together</button>
+    <div class="muted">Everyone in the room opens this page in their own tab (they need their own login).</div>
+  </section>
+  <section>
+    <b>Streams found on this page</b>
+    <div class="muted">Send a direct stream into the groupwatching player. DRM sites (Netflix etc.) won't play this way: use the green button.</div>
+    <ul id="streams"></ul>
+  </section>
+  <section id="trustBox" hidden>
+    <button id="trust">Trust this site as a groupwatching server</button>
+    <div class="muted" id="trustOrigin"></div>
+  </section>
+  <script src="popup.js"></script>
+</body>
+</html>

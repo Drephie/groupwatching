@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>groupwatching</title>
+  <meta name="description" content="Watch together: synced playback, chat and video call in one room." />
+  <meta name="groupwatching" content="1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- UI icons (stroke, 24px grid). Used as <svg class="i"><use href="#i-name"/></svg> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-float" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><rect x="12" y="12" width="6" height="6" rx="1"/></symbol>
+    <symbol id="i-dock" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M15 3v18"/></symbol>
+    <symbol id="i-compact" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 3v6M15 3v6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 8-8M20 12a8 8 0 0 1-8 8"/><path d="M10 9.5v5l4-2.5z"/></symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10.5 10.2a2.5 2.5 0 1 0 0 3.6M17 10.2a2.5 2.5 0 1 0 0 3.6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r=".8"/><circle cx="15.5" cy="15.5" r=".8"/><circle cx="12" cy="12" r=".8"/></symbol>
+  </svg>
+
+  <!-- Join dialog: the click also unlocks autoplay for remote play commands -->
+  <div id="join">
+    <form id="joinForm">
+      <div class="joinHead">
+        <span class="kicker">groupwatching · watch together</span>
+        <h1 id="joinTitle">groupwatching</h1>
+      </div>
+      <label>Room name <input id="roomIn" required maxlength="48" placeholder="e.g. Movie Night" autocomplete="off" /></label>
+      <div id="roomInfo" class="note"></div>
+      <div id="joinThemes" class="themePick" hidden></div>
+      <label>Your name <input id="nameIn" required maxlength="32" autocomplete="nickname" /></label>
+      <p class="note">You join the call with camera and mic <b>off</b>. Your browser may ask for camera and mic access now, so turning them on later takes one click.</p>
+      <button type="submit" class="pri">Join room</button>
+    </form>
+  </div>
+
+  <div id="app" hidden>
+    <header id="bar">
+      <div class="titleBox">
+        <strong id="siteTitle">groupwatching</strong>
+        <span id="brand">on groupwatching</span>
+      </div>
+      <div class="loadBox">
+        <svg class="i"><use href="#i-search"/></svg>
+        <input id="urlIn" aria-label="Video link" placeholder="Paste a link: YouTube, .mp4, .m3u8, Netflix, Disney+, Prime…" />
+        <select id="modeSel" title="Where the video plays" aria-label="Where the video plays">
+          <option value="auto">Auto</option>
+          <option value="page">groupwatching player</option>
+          <option value="ext">Own tab (extension)</option>
+        </select>
+        <button id="loadBtn" class="pri">Load</button>
+      </div>
+      <div class="barRight">
+        <button id="copyLink" title="Copy invite link"><svg class="i"><use href="#i-link"/></svg><span class="lblTxt">Invite</span></button>
+        <span class="sep"></span>
+        <button data-show="chat" class="tog on" title="Show / hide chat"><svg class="i"><use href="#i-chat"/></svg><span class="lblTxt">Chat</span></button>
+        <button data-show="cams" class="tog on" title="Show / hide cameras"><svg class="i"><use href="#i-video"/></svg><span class="lblTxt">Call</span></button>
+        <button id="settingsBtn" class="icon" title="Settings" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+      </div>
+    </header>
+
+    <main id="main">
+      <div id="stage">
+        <div id="playerBox">
+          <video id="video" playsinline preload="auto"></video>
+          <div id="ytHolder"><div id="yt"></div></div>
+          <div id="empty"><b>Nothing playing yet</b><span>Paste a link above. Everyone in the room sees it at the same moment.</span></div>
+          <div id="extPanel" hidden><div class="msg"></div><div class="btns"><button id="extFocus" class="pri">Go to video tab</button><button id="extReopen">Re-open tab</button></div></div>
+          <div id="subs" aria-live="off"></div>
+          <div id="overlayStatus"></div>
+        </div>
+        <!-- subtitles panel (CC button). Subtitles are shared with the whole room. -->
+        <div id="subPanel" class="pop" hidden>
+          <div class="popHead"><b>Subtitles</b><span id="subName"></span></div>
+          <div class="row">
+            <button id="subFileBtn"><svg class="i"><use href="#i-upload"/></svg>Load .srt / .vtt</button>
+            <span class="hintTxt">or drop the file anywhere</span>
+            <input type="file" id="subFile" accept=".srt,.vtt,.txt" hidden />
+          </div>
+          <div id="osBox">
+            <div class="row">
+              <input id="osQ" placeholder="Search OpenSubtitles: title or tt1234567" aria-label="Search OpenSubtitles" />
+              <select id="osLang" aria-label="Language">
+                <option value="en">EN</option><option value="it">IT</option><option value="es">ES</option><option value="fr">FR</option>
+                <option value="de">DE</option><option value="pt-PT,pt-BR">PT</option><option value="nl">NL</option><option value="pl">PL</option>
+                <option value="ru">RU</option><option value="ja">JA</option><option value="ko">KO</option><option value="zh-CN,zh-TW">ZH</option>
+              </select>
+              <button id="osGo" class="pri">Search</button>
+            </div>
+            <div id="osRes"></div>
+          </div>
+          <div class="row"><span class="lab">Timing</span><button data-off="-0.5" aria-label="Subtitles earlier">−0.5s</button><b id="subOffLbl">0.0s</b><button data-off="0.5" aria-label="Subtitles later">+0.5s</button></div>
+          <div class="row"><span class="lab">Size</span><button data-size="0.8">S</button><button data-size="1">M</button><button data-size="1.3">L</button></div>
+          <div class="row"><label class="chk"><input type="checkbox" id="subShow" checked /> Show for me</label><span class="grow"></span><button id="subRemove" disabled>Remove for everyone</button></div>
+        </div>
+        <div id="controls">
+          <button id="playBtn" class="pri" aria-label="Play / pause"><svg class="i"><use href="#i-play"/></svg></button>
+          <span id="timeLabel">0:00 / 0:00</span>
+          <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek" />
+          <div class="volBox"><svg class="i"><use href="#i-volume"/></svg><input id="vol" type="range" min="0" max="1" step="0.05" value="1" title="Volume" aria-label="Volume" /></div>
+          <button id="ccBtn" class="icon" title="Subtitles" aria-label="Subtitles"><svg class="i"><use href="#i-cc"/></svg></button>
+          <button data-show="chat" class="icon tog on" title="Show / hide chat" aria-label="Show / hide chat"><svg class="i"><use href="#i-chat"/></svg></button>
+          <button data-show="cams" class="icon tog on" title="Show / hide cameras" aria-label="Show / hide cameras"><svg class="i"><use href="#i-video"/></svg></button>
+          <button id="fsBtn" class="icon" title="Fullscreen" aria-label="Fullscreen"><svg class="i"><use href="#i-expand"/></svg></button>
+        </div>
+        <div id="status"></div>
+      </div>
+
+      <!-- camera strip (docked bottom). Tiles are positioned by app.js on top of it, or float anywhere. -->
+      <div class="gutter" id="gCams" title="Drag to resize"></div>
+      <section id="cams" class="win">
+        <div class="winHead">
+          <span class="wt">Call</span>
+          <button id="callBtn">Join call</button>
+          <span class="hint">Drag a camera out to float it. Drop it here to dock it.</span>
+          <button class="hideWin icon" data-win="cams" title="Hide" aria-label="Hide call"><svg class="i"><use href="#i-minus"/></svg></button>
+        </div>
+      </section>
+
+      <!-- chat: docked right by default, can be detached -->
+      <div class="gutter" id="gChat" title="Drag to resize"></div>
+      <section id="chat" class="win">
+        <div class="winHead">
+          <span class="wt">Chat</span>
+          <span id="users"></span>
+          <button id="compactBtn" class="icon" title="Compact: cameras inside the chat" aria-label="Compact"><svg class="i"><use href="#i-compact"/></svg></button>
+          <button id="chatDock" class="icon" title="Detach / dock" aria-label="Detach / dock"><svg class="i"><use href="#i-float"/></svg></button>
+          <button class="hideWin icon" data-win="chat" title="Hide" aria-label="Hide chat"><svg class="i"><use href="#i-minus"/></svg></button>
+        </div>
+        <div id="msgs"></div>
+        <div id="emojiPop" hidden></div>
+        <form id="chatForm"><button type="button" id="emojiBtn" class="icon" title="Emoji" aria-label="Emoji">😊</button><input id="chatIn" placeholder="Message…" autocomplete="off" aria-label="Message" /><button class="send pri" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button></form>
+        <div class="rs" title="Resize"></div>
+      </section>
+    </main>
+
+  </div>
+
+  <div id="dropZone" hidden><div><svg class="i"><use href="#i-cc"/></svg><b>Drop subtitles</b><span>.srt or .vtt, shown to everyone in the room</span></div></div>
+
+  <!-- settings: room (for everyone) + your "lil guy", shown when your camera is off -->
+  <dialog id="settings">
+    <h3>Room <span class="sub">changes it for everyone</span></h3>
+    <label class="roomRow">Name <input id="roomTitleIn" maxlength="48" /></label>
+    <div id="setThemes" class="themePick"></div>
+    <div class="avBtns"><span></span><button id="roomSave" class="pri">Save room</button></div>
+    <hr />
+    <h3>Your lil guy</h3>
+    <div id="avPreview"></div>
+    <div class="avRows">
+      <div><span>Color</span><button data-k="body" data-step="-1" aria-label="Previous color">‹</button><b id="av_body"></b><button data-k="body" data-step="1" aria-label="Next color">›</button></div>
+      <div><span>Background</span><button data-k="bg" data-step="-1" aria-label="Previous background">‹</button><b id="av_bg"></b><button data-k="bg" data-step="1" aria-label="Next background">›</button></div>
+      <div><span>Hat / extra</span><button data-k="acc" data-step="-1" aria-label="Previous hat">‹</button><b id="av_acc"></b><button data-k="acc" data-step="1" aria-label="Next hat">›</button></div>
+      <div><span>Eyes</span><button data-k="eyes" data-step="-1" aria-label="Previous eyes">‹</button><b id="av_eyes"></b><button data-k="eyes" data-step="1" aria-label="Next eyes">›</button></div>
+    </div>
+    <div class="avBtns"><button id="avRandom"><svg class="i"><use href="#i-dice"/></svg>Randomize</button><span></span><button id="avCancel">Cancel</button><button id="avSave" class="pri">Save</button></div>
+  </dialog>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

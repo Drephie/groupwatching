@@ -1,0 +1,1309 @@
+// groupwatching client: synced player, chat, resizable layout, fullscreen layout, WebRTC call.
+const $ = (s) => document.querySelector(s);
+const socket = io({ autoConnect: false });
+
+let myId = null;
+let users = [];
+let roomState = null;   // last state from server
+let clockOffset = 0;    // serverTime - localTime (ms)
+const serverNow = () => Date.now() + clockOffset;
+
+// ======================================================================
+// Players. Both expose the same interface; neither emits sync events —
+// only our own controls talk to the server, so programmatic changes never echo.
+// ======================================================================
+const videoEl = $('#video');
+videoEl.addEventListener('error', () => setStatus('Video failed to load: ' + (videoEl.error?.message || 'unsupported or blocked URL')));
+let hls = null;
+
+const htmlPlayer = {
+  load(media) {
+    if (hls) { hls.destroy(); hls = null; }
+    if (media.type === 'hls' && !videoEl.canPlayType('application/vnd.apple.mpegurl') && window.Hls?.isSupported()) {
+      hls = new Hls();
+      hls.loadSource(media.url);
+      hls.attachMedia(videoEl);
+    } else {
+      videoEl.src = media.url;
+    }
+    videoEl.load();
+  },
+  unload() { if (hls) { hls.destroy(); hls = null; } videoEl.removeAttribute('src'); videoEl.load(); },
+  play() { return videoEl.play().catch((e) => setStatus('Autoplay blocked — click ▶ once. (' + e.name + ')')); },
+  pause() { videoEl.pause(); },
+  seek(t) { videoEl.currentTime = t; },
+  time() { return videoEl.currentTime || 0; },
+  duration() { return videoEl.duration || 0; },
+  paused() { return videoEl.paused; },
+  // Buffering = not enough data to keep playing (or mid-seek). Works paused too.
+  buffering() { return !!videoEl.currentSrc && !videoEl.error && !videoEl.ended && (videoEl.readyState < 3 || videoEl.seeking); },
+  setVolume(v) { videoEl.volume = v; },
+};
+
+let yt = null, ytReady = false, ytApiPromise = null;
+function loadYtApi() {
+  if (ytApiPromise) return ytApiPromise;
+  ytApiPromise = new Promise((res) => {
+    window.onYouTubeIframeAPIReady = res;
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(s);
+  });
+  return ytApiPromise;
+}
+const ytPlayer = {
+  async load(media) {
+    ytReady = false;
+    await loadYtApi();
+    if (yt) { yt.cueVideoById(media.id); ytReady = true; return; }
+    yt = new YT.Player('yt', {
+      videoId: media.id,
+      playerVars: { controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1 },
+      events: { onReady: () => { ytReady = true; yt.setVolume(+$('#vol').value * 100); applyState(roomState, true); } },
+    });
+  },
+  unload() { if (yt && ytReady) yt.stopVideo(); },
+  play() { ytReady && yt.playVideo(); },
+  pause() { ytReady && yt.pauseVideo(); },
+  seek(t) { ytReady && yt.seekTo(t, true); },
+  time() { return ytReady ? yt.getCurrentTime() || 0 : 0; },
+  duration() { return ytReady ? yt.getDuration() || 0 : 0; },
+  paused() { return !ytReady || ![1, 3].includes(yt.getPlayerState()); },
+  buffering() { return !ytReady || yt.getPlayerState() === 3; },
+  setVolume(v) { ytReady && yt.setVolume(v * 100); },
+};
+
+let player = null;      // active player
+let loadedUrl = null;
+
+// Sites with DRM / no direct stream: play in each viewer's own tab via the groupwatching extension.
+const EXT_SITES = /(^|\.)(netflix\.com|disneyplus\.com|primevideo\.com|amazon\.[a-z.]+|max\.com|hbomax\.com|hulu\.com|crunchyroll\.com|paramountplus\.com|peacocktv\.com|tv\.apple\.com|nowtv\.[a-z.]+|raiplay\.it|mediasetinfinity\.mediaset\.it|dazn\.com|twitch\.tv)$/i;
+
+function parseUrl(raw, mode = 'auto') {
+  const url = raw.trim();
+  if (mode === 'ext') return { type: 'ext', url };
+  if (mode === 'auto') { try { if (EXT_SITES.test(new URL(url).hostname)) return { type: 'ext', url }; } catch {} }
+  const ytm = url.match(/(?:youtube\.com\/(?:watch\?.*?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);
+  if (ytm) return { type: 'youtube', id: ytm[1], url };
+  if (/\.m3u8(\?|#|$)/i.test(url)) return { type: 'hls', url };
+  return { type: 'file', url };
+}
+
+function switchMedia(media) {
+  loadedUrl = media?.url || null;
+  lastBufReport = false; bufSince = 0;
+  if (player) player.unload();
+  $('#empty').style.display = media ? 'none' : '';
+  $('#extPanel').hidden = true;
+  if (!media) { player = null; return; }
+  const isYt = media.type === 'youtube', isExt = media.type === 'ext';
+  videoEl.style.display = isYt || isExt ? 'none' : '';
+  $('#ytHolder').style.display = isYt ? '' : 'none';
+  $('#extPanel').hidden = !isExt;
+  player = isYt ? ytPlayer : isExt ? extPlayer : htmlPlayer;
+  player.load(media);
+}
+
+// ======================================================================
+// Extension player: the video plays in this viewer's own tab (Netflix etc.),
+// the groupwatching extension relays commands and status. Same interface as the others.
+// ======================================================================
+const ext = { available: false, status: null, attachedUrl: null };
+const toExt = (msg) => window.postMessage({ __28: 'to-ext', msg }, location.origin);
+
+function extNow() {
+  const s = ext.status;
+  if (!s) return 0;
+  return s.time + (!s.paused && !s.buffering ? (Date.now() - s.at) / 1000 : 0);
+}
+const extPlayer = {
+  load(media) { ext.status = null; ext.attachedUrl = null; toExt({ type: 'attach', url: media.url }); updateExtPanel(); },
+  unload() { toExt({ type: 'detach' }); ext.status = null; ext.attachedUrl = null; },
+  play() {
+    toExt({ type: 'cmd', cmd: { action: 'play' } });
+    if (ext.status) Object.assign(ext.status, { time: extNow(), at: Date.now(), paused: false });
+  },
+  pause() {
+    toExt({ type: 'cmd', cmd: { action: 'pause' } });
+    if (ext.status) Object.assign(ext.status, { time: extNow(), at: Date.now(), paused: true });
+  },
+  seek(t) {
+    toExt({ type: 'cmd', cmd: { action: 'seek', t } });
+    if (ext.status) Object.assign(ext.status, { time: t, at: Date.now() });
+  },
+  time: extNow,
+  duration: () => ext.status?.duration || 0,
+  paused: () => !ext.status || ext.status.paused,
+  // Without the extension this viewer can't take part, so don't hold the room for them.
+  // With it, hold until their tab has a playable video.
+  buffering: () => ext.available && (!ext.status || ext.status.buffering),
+  setVolume() {},
+};
+
+function updateExtPanel() {
+  const p = $('#extPanel');
+  if (p.hidden) return;
+  const host = (() => { try { return new URL(roomState?.media?.url).hostname; } catch { return 'video'; } })();
+  if (!ext.available) {
+    p.querySelector('.msg').innerHTML = `This video plays in each person's own <b>${host}</b> tab through the <b>groupwatching extension</b>, which isn't installed or isn't connected.<br><br>Install: <code>chrome://extensions</code> → Developer mode → Load unpacked → pick the <code>groupwatching/extension</code> folder. Then reload this page.`;
+    p.querySelector('.btns').hidden = true;
+    return;
+  }
+  p.querySelector('.btns').hidden = false;
+  const s = ext.status;
+  let line;
+  if (!ext.attachedUrl) line = 'Opening the tab…';
+  else if (!s) line = `Waiting for the video in your ${host} tab… (log in / open the episode there)`;
+  else line = `${s.title || host} · ${fmt(s.time)} / ${fmt(s.duration)} · ${s.buffering ? 'buffering' : s.paused ? 'paused' : 'playing'}`;
+  p.querySelector('.msg').textContent = `Playing in your ${host} tab. Keep this groupwatching tab open (chat + call live here).\n\n${line}`;
+}
+
+window.addEventListener('message', (e) => {
+  if (e.source !== window || e.data?.__28 !== 'from-ext') return;
+  const m = e.data.msg || {};
+  switch (m.type) {
+    case 'ready': ext.available = true; updateExtPanel(); break;
+    case 'attached': ext.attachedUrl = m.url; ext.status = null; updateExtPanel(); break;
+    case 'status':
+      ext.status = m.status;
+      if (player === extPlayer) { updateExtPanel(); bufTick(); driftTick(); }
+      break;
+    case 'user': // viewer used the streaming site's own controls → tell the room
+      if (player !== extPlayer) break;
+      if (m.action === 'play') socket.emit('play', m.t);
+      else if (m.action === 'pause') socket.emit('pause', m.t);
+      else if (m.action === 'seek') socket.emit('seek', m.t);
+      break;
+    case 'detached': ext.status = null; ext.attachedUrl = null; updateExtPanel(); setStatus(m.reason || 'Video tab detached'); break;
+    case 'error': setStatus(m.msg); break;
+    case 'load-ext': socket.emit('load', { type: 'ext', url: m.url }); break;      // from the extension popup
+    case 'load-url': socket.emit('load', parseUrl(m.url, 'page')); break;
+  }
+});
+toExt({ type: 'hello' });
+$('#extFocus').onclick = () => toExt({ type: 'focus' });
+$('#extReopen').onclick = () => roomState?.media && extPlayer.load(roomState.media);
+
+// ======================================================================
+// Sync
+// ======================================================================
+// Where the room says the playhead should be right now.
+function targetPos(s) {
+  if (s.playing && !s.held) return s.position + (serverNow() - s.serverTime) / 1000;
+  return s.position;
+}
+
+function applyState(s, force = false) {
+  if (!s) return;
+  roomState = s;
+  if ((s.media?.url || null) !== loadedUrl) switchMedia(s.media);
+  updateStatus();
+  if (!player) return;
+
+  const iBuffer = lastBufReport;
+  // While held, everyone pauses except the ones buffering (they keep loading).
+  const shouldPlay = s.playing && (!s.held || iBuffer);
+  const target = targetPos(s);
+  const drift = Math.abs(player.time() - target);
+  const tolerance = iBuffer ? 2 : 0.4;
+  const pausedSnap = !shouldPlay && drift > 0.05; // when stopped, everyone shows the same frame
+  if (force || ['seek', 'load'].includes(s.reason) || drift > tolerance || pausedSnap) player.seek(target);
+
+  if (shouldPlay && player.paused()) player.play();
+  else if (!shouldPlay && !player.paused()) player.pause();
+}
+
+socket.on('state', (s) => applyState(s));
+
+// Buffering detection: poll, debounce "start buffering" by 300ms so tiny hiccups don't freeze the room.
+let lastBufReport = false, bufSince = 0;
+function bufTick() {
+  if (!player || !roomState) return;
+  const raw = player.buffering();
+  if (raw) {
+    if (!bufSince) bufSince = Date.now();
+    if (!lastBufReport && Date.now() - bufSince > 300) { lastBufReport = true; socket.emit('buffering', true); }
+  } else {
+    bufSince = 0;
+    if (lastBufReport) { lastBufReport = false; socket.emit('buffering', false); }
+  }
+}
+setInterval(bufTick, 150);
+
+// Drift correction + make sure actual play/pause matches the room (e.g. after autoplay retry).
+// Also driven by extension status messages, which (unlike timers) aren't throttled when this tab is in the background.
+let lastDrift = 0;
+function driftTick() {
+  if (Date.now() - lastDrift < 900) return;
+  lastDrift = Date.now();
+  const s = roomState;
+  if (!player || !s || lastBufReport) return;
+  const shouldPlay = s.playing && !s.held;
+  const drift = Math.abs(player.time() - targetPos(s));
+  if (drift > (shouldPlay ? 1 : 0.5)) player.seek(targetPos(s));
+  if (shouldPlay && player.paused()) player.play();
+  if (!shouldPlay && !player.paused()) player.pause();
+}
+setInterval(driftTick, 1000);
+
+// Clock sync: take the lowest-latency of 5 pings.
+async function syncClock() {
+  let best = null;
+  for (let i = 0; i < 5; i++) {
+    const t0 = Date.now();
+    const r = await new Promise((res) => socket.emit('ping-time', t0, res));
+    const t1 = Date.now();
+    const rtt = t1 - t0;
+    if (!best || rtt < best.rtt) best = { rtt, offset: r.serverTime - (t0 + t1) / 2 };
+  }
+  clockOffset = best.offset;
+}
+
+// ======================================================================
+// Controls (the only things that send play/pause/seek/load)
+// ======================================================================
+const fmt = (t) => { t = Math.max(0, t | 0); const h = (t / 3600) | 0, m = ((t % 3600) / 60) | 0, s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+
+function togglePlay() {
+  if (!player || !roomState) return;
+  if (roomState.playing) socket.emit('pause', player.time());
+  else socket.emit('play', player.time());
+}
+$('#playBtn').onclick = togglePlay;
+videoEl.onclick = togglePlay;
+
+let seeking = false;
+const seekEl = $('#seek');
+// UI helpers: swap an SVG icon from the sprite in index.html; fill a slider's track up to its value
+function setIcon(el, name) { const u = el.querySelector('use'); if (u && u.getAttribute('href') !== '#i-' + name) u.setAttribute('href', '#i-' + name); }
+function fillRange(el) { const p = ((el.value - el.min) / (el.max - el.min)) * 100 || 0; el.style.setProperty('--p', p + '%'); }
+seekEl.addEventListener('input', () => fillRange(seekEl));
+seekEl.oninput = () => { seeking = true; $('#timeLabel').textContent = fmt(seekEl.value / 1000 * (player?.duration() || 0)) + ' / ' + fmt(player?.duration() || 0); };
+seekEl.onchange = () => { seeking = false; if (player) socket.emit('seek', seekEl.value / 1000 * player.duration()); };
+
+$('#vol').oninput = (e) => { fillRange(e.target); player?.setVolume(+e.target.value); };
+fillRange($('#vol'));
+
+function doLoad() {
+  const raw = $('#urlIn').value;
+  if (!raw.trim()) return;
+  socket.emit('load', parseUrl(raw, $('#modeSel').value));
+  $('#urlIn').value = '';
+}
+$('#loadBtn').onclick = doLoad;
+$('#urlIn').onkeydown = (e) => { if (e.key === 'Enter') doLoad(); };
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  if (e.key === 'f') toggleFs();
+});
+
+setInterval(() => {
+  if (!player) return;
+  const d = player.duration(), t = player.time();
+  if (!seeking) {
+    seekEl.value = d ? (t / d) * 1000 : 0;
+    fillRange(seekEl);
+    $('#timeLabel').textContent = fmt(t) + ' / ' + fmt(d);
+  }
+  setIcon($('#playBtn'), roomState?.playing ? 'pause' : 'play');
+}, 250);
+
+function setStatus(t) { $('#status').textContent = t; }
+function updateStatus() {
+  const s = roomState;
+  const ov = $('#overlayStatus');
+  if (s?.held) {
+    const msg = 'Waiting for ' + s.bufferingNames.join(', ') + ' (buffering)…';
+    ov.textContent = msg; ov.classList.add('show'); setStatus(msg);
+  } else {
+    ov.classList.remove('show');
+    if (s?.by && s.reason) setStatus(`${s.by}: ${s.reason}` + (s.media ? '' : ''));
+  }
+}
+
+// ======================================================================
+// Chat + users
+// ======================================================================
+function addMsg(m) {
+  const box = $('#msgs');
+  const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  const d = document.createElement('div');
+  d.className = 'm' + (m.system ? ' sys' : '');
+  if (m.system) d.textContent = m.text;
+  else {
+    const b = document.createElement('b');
+    b.textContent = m.from + ': ';
+    if (m.fromId) { b.dataset.uid = m.fromId; const c = colorOf(m.fromId); if (c) b.style.color = c; }
+    const body = document.createElement('span');
+    body.textContent = m.text;
+    // only emoji (1-3)? show it big
+    if (/^(\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f|\s){1,12}$/u.test(m.text) && /\p{Extended_Pictographic}/u.test(m.text) && [...m.text.replace(/\s/g, '')].length <= 6) body.className = 'big';
+    d.append(b, body);
+  }
+  box.appendChild(d);
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+socket.on('chat', addMsg);
+// ---------------- emoji ----------------
+const EMOJI = {
+  Faces: '😀 😂 🤣 😊 😍 🥰 😘 😎 🤩 🥳 😏 😅 😭 😢 😡 🤯 😱 😴 🤔 🙄 😬 🤐 😇 🤗 🫠 💀 👻 🤡',
+  Hands: '👍 👎 👏 🙌 🙏 👋 🤝 ✌️ 🤞 🫶 💪 👀 🤌 ☝️',
+  Hearts: '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💯 ✨ 🔥 ⭐',
+  Watching: '🍿 🎬 📺 🎮 🎵 🎉 🍕 🍔 🍩 🥤 🍺 🍷 ☕ 🛋️ 🌙 ⏸️ ▶️ 🔊',
+  Animals: '🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐸 🐵 🦄 🐙 🦋',
+};
+const SHORTCUTS = { ':)': '🙂', ':-)': '🙂', ':D': '😄', ';)': '😉', ':(': '🙁', ':P': '😛', ':p': '😛', ':O': '😮', ':o': '😮', '<3': '❤️', ':/': '😕', 'xD': '😆', 'XD': '😆' };
+const esc = (x) => x.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+const SHORTCUT_RE = new RegExp('(^|\\s)(' + Object.keys(SHORTCUTS).map(esc).join('|') + ')(?=\\s|$)', 'g');
+const withEmoji = (text) => text.replace(SHORTCUT_RE, (m, pre, code) => pre + SHORTCUTS[code]);
+
+const pop = $('#emojiPop');
+for (const [cat, list] of Object.entries(EMOJI)) {
+  const h = document.createElement('div'); h.className = 'cat'; h.textContent = cat;
+  const g = document.createElement('div'); g.className = 'grid';
+  for (const em of list.split(' ')) { const b = document.createElement('button'); b.type = 'button'; b.textContent = em; g.appendChild(b); }
+  pop.append(h, g);
+}
+pop.addEventListener('click', (e) => {
+  const em = e.target.closest('button')?.textContent;
+  if (!em) return;
+  const inp = $('#chatIn'), a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? a;
+  inp.value = inp.value.slice(0, a) + em + inp.value.slice(b);
+  inp.focus();
+  inp.setSelectionRange(a + em.length, a + em.length);
+});
+const setPop = (open) => { pop.hidden = !open; $('#emojiBtn').classList.toggle('on', open); };
+$('#emojiBtn').onclick = () => setPop(pop.hidden);
+document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !e.target.closest('#emojiPop, #emojiBtn')) setPop(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setPop(false); });
+
+$('#chatForm').onsubmit = (e) => {
+  e.preventDefault();
+  setPop(false);
+  const v = withEmoji($('#chatIn').value.trim());
+  if (v) socket.emit('chat', v);
+  $('#chatIn').value = '';
+};
+socket.on('users', (list) => {
+  users = list;
+  $('#users').textContent = list.map((u) => u.name + (u.inCall ? ' 🎙' : '')).join(', ');
+  renderTiles();
+  recolorNames();
+});
+const nameOf = (id) => users.find((u) => u.id === id)?.name || '…';
+
+// ======================================================================
+// Layout engine. One layout for windowed and fullscreen:
+//   chat docked right (or floating), camera strip docked bottom, video gets the rest.
+//   Camera tiles sit in the strip or float anywhere, keeping their aspect ratio.
+// Positions are fractions of #main, shared with the whole room (move it here → moves for everyone).
+// ======================================================================
+const app = $('#app');
+const mainEl = $('#main');
+const DEFAULT_LAYOUT = () => ({
+  chat: { docked: true, dw: 0.24, x: 0.68, y: 0.06, w: 0.28, h: 0.6 },
+  cams: { dh: 0.24 },
+  tiles: {}, // userId -> { x, y, w }  (only floating tiles)
+  compact: false, // cameras inside the chat
+});
+let L = DEFAULT_LAYOUT();
+// Per viewer, not shared. hidden.cams = Call button: every camera hidden.
+// stripMin = "–" on the call strip: strip collapsed, floating cameras stay.
+const hidden = { chat: false, cams: false };
+let stripMin = false;
+const clamp = (v, a, b) => Math.min(Math.max(v, a), Math.max(a, b));
+const num = (v, d, a = 0, b = 1) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : d);
+
+function cleanLayout(o) {
+  const d = DEFAULT_LAYOUT();
+  if (!o || typeof o !== 'object') return d;
+  const c = o.chat || {};
+  d.chat = { docked: c.docked !== false, dw: num(c.dw, d.chat.dw, 0.1, 0.7), x: num(c.x, d.chat.x), y: num(c.y, d.chat.y), w: num(c.w, d.chat.w, 0.1, 1), h: num(c.h, d.chat.h, 0.1, 1) };
+  d.cams = { dh: num(o.cams?.dh, d.cams.dh, 0.08, 0.7) };
+  d.compact = o.compact === true;
+  for (const [id, t] of Object.entries(o.tiles || {}).slice(0, 30)) {
+    if (t && typeof t === 'object') d.tiles[id] = { x: num(t.x, 0.1), y: num(t.y, 0.1), w: num(t.w, 0.2, 0.04, 1) };
+  }
+  return d;
+}
+
+let dragging = false, sendT = null;
+function shareLayout() { clearTimeout(sendT); sendT = setTimeout(() => socket.emit('layout', L), 40); }
+socket.on('layout', (o) => { if (dragging) return; L = cleanLayout(o); layout(); });
+
+const GUT = 6, HEAD = 36, PAD = 6;
+let camsRect = null, W = 0, H = 0;
+function place(el, x, y, w, h) {
+  el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+  el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(h) + 'px';
+}
+
+// Grid for docked cameras inside the chat (compact mode): ceil(sqrt(n)) columns, full chat width.
+// Returns null if they'd take more than half of the chat's height (then they use the bottom strip).
+function chatCamGrid(docked, cr) {
+  const n = docked.length;
+  if (!n) return { cells: [], height: 0 };
+  const cols = Math.ceil(Math.sqrt(n));
+  const tw = (cr.w - PAD * (cols + 1)) / cols;
+  const cells = [];
+  let y = PAD, rowH = 0;
+  docked.forEach((t, i) => {
+    const col = i % cols;
+    if (col === 0 && i) { y += rowH + PAD; rowH = 0; }
+    const h = tw / t.ar;
+    cells.push({ t, x: PAD + col * (tw + PAD), y, w: tw, h });
+    rowH = Math.max(rowH, h);
+  });
+  const height = y + rowH + PAD;
+  return height <= 0.5 * (cr.h - HEAD) ? { cells, height } : null;
+}
+
+function layout() {
+  W = mainEl.clientWidth; H = mainEl.clientHeight;
+  if (!W || !H) return;
+  const chat = $('#chat'), cams = $('#cams'), stage = $('#stage'), gChat = $('#gChat'), gCams = $('#gCams');
+  let contentW = W, contentH = H, chatRect = null;
+  // Phones: a docked chat goes under the video (full width) instead of beside it. Local only, not shared.
+  const phone = W < 640;
+  document.body.classList.toggle('phone', phone);
+
+  chat.hidden = hidden.chat;
+  chat.classList.toggle('floating', !L.chat.docked);
+  gChat.hidden = hidden.chat || !L.chat.docked || phone;
+  setIcon($('#chatDock'), L.chat.docked ? 'float' : 'dock');
+  $('#chatDock').title = L.chat.docked ? 'Detach chat (float it)' : 'Dock chat to the right';
+  $('#compactBtn').classList.toggle('on', L.compact);
+  if (!hidden.chat) {
+    if (L.chat.docked && phone) {
+      const chH = clamp(H * 0.36, 180, H - 280);
+      chatRect = { x: 0, y: H - chH, w: W, h: chH };
+      contentH = H - chH;
+    } else if (L.chat.docked) {
+      // short screens (a phone on its side): chat gets at least a third of the width so it stays usable
+      const cw = clamp(Math.max(L.chat.dw, H < 460 ? 0.34 : 0) * W, 180, W - 220);
+      chatRect = { x: W - cw, y: 0, w: cw, h: H };
+      place(gChat, W - cw - GUT, 0, GUT, H);
+      contentW = W - cw - GUT;
+    } else {
+      const w = clamp(L.chat.w * W, 180, W), h = clamp(L.chat.h * H, 140, H);
+      chatRect = { x: clamp(L.chat.x * W, 0, W - 80), y: clamp(L.chat.y * H, 0, H - HEAD), w, h };
+    }
+    place(chat, chatRect.x, chatRect.y, chatRect.w, chatRect.h);
+  }
+
+  // Which cameras sit in a dock (not floating, not hidden)?
+  const docked = [];
+  for (const [id, t] of tiles) {
+    const f = L.tiles[id];
+    t.tile.hidden = hidden.cams || (!f && stripMin);
+    t.tile.classList.toggle('floating', !!f);
+    t.tile.classList.remove('inchat');
+    if (f) { const w = clamp(f.w * W, 80, W); place(t.tile, clamp(f.x * W, 0, W - 60), clamp(f.y * H, 0, H - 40), w, w / t.ar); }
+    else if (!t.tile.hidden) docked.push(t);
+  }
+
+  // Compact: cameras at the top of the chat, if they fit in half its height.
+  const grid = L.compact && chatRect && !hidden.cams ? chatCamGrid(docked, chatRect) : null;
+  $('#msgs').style.marginTop = grid ? grid.height + 'px' : '';
+  $('#compactBtn').title = !L.compact ? 'Compact: cameras inside the chat' : grid ? 'Compact on (click to turn off)' : 'Compact on, but cameras need more than half the chat height, so they are in the bottom strip. Make the chat narrower to fit them.';
+
+  const stripOff = hidden.cams || stripMin || !!grid;
+  cams.hidden = gCams.hidden = stripOff;
+  let stageH = contentH;
+  camsRect = null;
+  if (grid) {
+    camsRect = chatRect; // dropping a camera on the chat docks it there
+    for (const c of grid.cells) { c.t.tile.classList.add('inchat'); place(c.t.tile, chatRect.x + c.x, chatRect.y + HEAD + c.y, c.w, c.h); }
+  } else if (!stripOff) {
+    const ch = phone ? HEAD + 84 : clamp(L.cams.dh * H, HEAD + 50, H - 140);
+    const y = contentH - ch;
+    camsRect = { x: 0, y, w: contentW, h: ch };
+    place(cams, 0, y, contentW, ch);
+    place(gCams, 0, y - GUT, contentW, GUT);
+    stageH = y - GUT;
+    stripTiles(docked);
+  }
+  place(stage, 0, 0, contentW, stageH);
+}
+
+// Docked tiles share the bottom strip in one row: same height, width from each one's aspect ratio.
+function stripTiles(docked) {
+  if (!docked.length) return;
+  const availW = camsRect.w - PAD * (docked.length + 1);
+  const availH = camsRect.h - HEAD - PAD * 2;
+  const sumAr = docked.reduce((s, t) => s + t.ar, 0);
+  const h = Math.max(24, Math.min(availH, availW / sumAr));
+  let x = camsRect.x + PAD;
+  for (const t of docked) {
+    const w = h * t.ar;
+    place(t.tile, x, camsRect.y + HEAD + PAD, w, h);
+    x += w + PAD;
+  }
+}
+new ResizeObserver(() => layout()).observe(mainEl);
+
+// Generic pointer drag: onMove(dx, dy, ev) mutates L; layout + share happen here.
+function drag(el, e, onMove, onEnd) {
+  e.preventDefault();
+  el.setPointerCapture(e.pointerId);
+  dragging = true;
+  const sx = e.clientX, sy = e.clientY;
+  const mv = (ev) => { onMove(ev.clientX - sx, ev.clientY - sy, ev); layout(); shareLayout(); };
+  const up = (ev) => {
+    el.removeEventListener('pointermove', mv);
+    el.removeEventListener('pointerup', up);
+    el.removeEventListener('pointercancel', up);
+    dragging = false;
+    onEnd?.(ev);
+    layout();
+    shareLayout();
+  };
+  el.addEventListener('pointermove', mv);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+}
+
+// Docked panel edges
+$('#gChat').addEventListener('pointerdown', (e) => {
+  const g = e.currentTarget, start = L.chat.dw;
+  g.classList.add('drag');
+  drag(g, e, (dx) => { L.chat.dw = clamp(start - dx / W, 0.1, 0.7); }, () => g.classList.remove('drag'));
+});
+$('#gCams').addEventListener('pointerdown', (e) => {
+  const g = e.currentTarget, start = L.cams.dh;
+  g.classList.add('drag');
+  drag(g, e, (dx, dy) => { L.cams.dh = clamp(start - dy / H, 0.08, 0.7); }, () => g.classList.remove('drag'));
+});
+
+// Chat: detach/dock, move by header, resize by corner
+$('#compactBtn').onclick = () => { L.compact = !L.compact; layout(); shareLayout(); };
+$('#chatDock').onclick = () => {
+  L.chat.docked = !L.chat.docked;
+  if (!L.chat.docked) { L.chat.w = clamp(L.chat.dw, 0.15, 0.5); L.chat.x = 1 - L.chat.w - 0.02; L.chat.y = 0.04; L.chat.h = 0.6; }
+  layout(); shareLayout();
+};
+$('#chat .winHead').addEventListener('pointerdown', (e) => {
+  if (L.chat.docked || e.target.closest('button')) return;
+  const x0 = L.chat.x, y0 = L.chat.y;
+  drag(e.currentTarget, e, (dx, dy) => { L.chat.x = clamp(x0 + dx / W, 0, 1); L.chat.y = clamp(y0 + dy / H, 0, 1); });
+});
+$('#chat .rs').addEventListener('pointerdown', (e) => {
+  const w0 = L.chat.w, h0 = L.chat.h;
+  drag(e.currentTarget, e, (dx, dy) => { L.chat.w = clamp(w0 + dx / W, 0.1, 1); L.chat.h = clamp(h0 + dy / H, 0.1, 1); });
+});
+
+// Camera tiles: drag to float / move; drop on the strip to dock; corner to resize (aspect kept).
+function hookTile(id, t) {
+  const rs = document.createElement('div');
+  rs.className = 'rs';
+  rs.title = 'Resize';
+  t.tile.appendChild(rs);
+  const detach = () => {
+    if (L.tiles[id]) return;
+    const r = t.tile.getBoundingClientRect(), m = mainEl.getBoundingClientRect();
+    L.tiles[id] = { x: (r.left - m.left) / W, y: (r.top - m.top) / H, w: Math.max(r.width, 200) / W };
+  };
+  t.tile.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button') || e.target === rs) return;
+    let moved = false, x0, y0;
+    drag(t.tile, e, (dx, dy) => {
+      if (!moved) {
+        if (Math.hypot(dx, dy) < 5) return; // a click, not a drag
+        moved = true;
+        detach();
+        x0 = L.tiles[id].x; y0 = L.tiles[id].y;
+        t.tile.classList.add('dragging');
+      }
+      L.tiles[id].x = clamp(x0 + dx / W, 0, 1);
+      L.tiles[id].y = clamp(y0 + dy / H, 0, 1);
+    }, (ev) => {
+      t.tile.classList.remove('dragging');
+      if (!moved || !camsRect) return;
+      const m = mainEl.getBoundingClientRect();
+      const px = ev.clientX - m.left, py = ev.clientY - m.top;
+      if (px >= camsRect.x && px <= camsRect.x + camsRect.w && py >= camsRect.y && py <= camsRect.y + camsRect.h) delete L.tiles[id];
+    });
+  });
+  rs.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    detach();
+    const w0 = L.tiles[id].w;
+    drag(rs, e, (dx) => { L.tiles[id].w = clamp(w0 + dx / W, 0.04, 1); });
+  });
+  // aspect ratio follows the real camera picture
+  t.video.addEventListener('resize', () => {
+    if (t.video.videoWidth && t.video.videoHeight) { t.vidAr = t.video.videoWidth / t.video.videoHeight; updateAr(t); }
+  });
+}
+function updateAr(t) {
+  const ar = t.tile.classList.contains('novid') ? 4 / 3 : t.vidAr || 4 / 3;
+  if (ar !== t.ar) { t.ar = ar; layout(); }
+}
+
+// ======================================================================
+// Fullscreen: same layout, whole screen, top bar hidden
+// ======================================================================
+function toggleFs() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else app.requestFullscreen?.() || app.webkitRequestFullscreen?.();
+}
+$('#fsBtn').onclick = toggleFs;
+$('#playerBox').ondblclick = toggleFs;
+document.addEventListener('fullscreenchange', () => {
+  document.body.classList.toggle('fs', !!document.fullscreenElement);
+  if (!document.fullscreenElement) { stripMin = false; setWinHidden('chat', false); setWinHidden('cams', false); }
+  layout();
+});
+
+function setWinHidden(id, hide) {
+  hidden[id] = hide;
+  document.querySelectorAll(`[data-show="${id}"]`).forEach((b) => b.classList.toggle('on', !hide));
+  document.body.classList.toggle('somehidden', hidden.chat || hidden.cams);
+  layout();
+}
+document.querySelectorAll('.hideWin').forEach((b) => (b.onclick = () => {
+  if (b.dataset.win === 'cams') { stripMin = true; layout(); } // floating cameras stay
+  else setWinHidden(b.dataset.win, true);
+}));
+document.querySelectorAll('[data-show]').forEach((b) => (b.onclick = () => {
+  const id = b.dataset.show;
+  if (id === 'cams') {
+    const anyFloating = [...tiles.keys()].some((k) => L.tiles[k]);
+    const visible = !hidden.cams && (!stripMin || anyFloating);
+    stripMin = false; // showing again brings the strip back too
+    setWinHidden('cams', visible);
+  } else setWinHidden(id, !hidden[id]);
+}));
+
+// auto-hide controls in fullscreen
+let idleT;
+document.addEventListener('pointermove', () => {
+  document.body.classList.remove('idle');
+  clearTimeout(idleT);
+  idleT = setTimeout(() => document.body.classList.add('idle'), 2500);
+});
+
+// ======================================================================
+// Video call (WebRTC mesh; server only relays signaling)
+// ======================================================================
+// ---------------- avatars ("lil guys") shown when a camera is off ----------------
+const AV = {
+  bg: ['#3a3a3a', '#2f3e46', '#3d2c3e', '#2c3e2f', '#3e3a2c', '#2c343e', '#40302a', '#263238'],
+  body: ['#8ecae6', '#ffb703', '#fb8500', '#90be6d', '#f28482', '#cdb4db', '#a8dadc', '#e9c46a', '#b5e48c', '#ffafcc'],
+  acc: ['none', 'cap', 'beanie', 'headphones', 'bow', 'antenna', 'crown', 'glasses'],
+  eyes: ['dots', 'happy', 'sleepy', 'wink'],
+};
+const AV_KEYS = Object.keys(AV);
+const randomAvatar = () => Object.fromEntries(AV_KEYS.map((k) => [k, (Math.random() * AV[k].length) | 0]));
+// Only integers ever reach the SVG, so nothing a peer sends can inject markup.
+function cleanAvatar(a) {
+  const o = {};
+  for (const k of AV_KEYS) { const n = Number.isInteger(a?.[k]) ? a[k] : 0; o[k] = ((n % AV[k].length) + AV[k].length) % AV[k].length; }
+  return o;
+}
+function avatarSvg(a) {
+  a = cleanAvatar(a);
+  const body = AV.body[a.body], ink = '#222';
+  const eyes = {
+    dots: `<circle cx="43" cy="40" r="2.6" fill="${ink}"/><circle cx="57" cy="40" r="2.6" fill="${ink}"/>`,
+    happy: `<path d="M40 41q3-4 6 0M54 41q3-4 6 0" stroke="${ink}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+    sleepy: `<path d="M40 40h6M54 40h6" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>`,
+    wink: `<circle cx="43" cy="40" r="2.6" fill="${ink}"/><path d="M54 41q3-4 6 0" stroke="${ink}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  }[AV.eyes[a.eyes]];
+  const acc = {
+    none: '',
+    cap: `<path d="M30 31q20-24 40 0z" fill="#e63946"/><rect x="50" y="28" width="27" height="5" rx="2" fill="#c1121f"/>`,
+    beanie: `<path d="M30 33q20-28 40 0z" fill="#457b9d"/><rect x="29" y="29" width="42" height="6" rx="3" fill="#1d3557"/><circle cx="50" cy="12" r="4.5" fill="#f1faee"/>`,
+    headphones: `<path d="M28 42q0-26 22-26t22 26" stroke="${ink}" stroke-width="4" fill="none"/><rect x="23" y="36" width="9" height="14" rx="3" fill="${ink}"/><rect x="68" y="36" width="9" height="14" rx="3" fill="${ink}"/>`,
+    bow: `<path d="M62 24l11-7v14zM62 24l-11-7v14z" fill="#ff4d6d"/><circle cx="62" cy="24" r="3" fill="#c9184a"/>`,
+    antenna: `<path d="M50 20V7" stroke="${ink}" stroke-width="2.5"/><circle cx="50" cy="6" r="4" fill="#e63946"/>`,
+    crown: `<path d="M35 26l3-14 7 8 5-11 5 11 7-8 3 14z" fill="#ffd60a" stroke="#c9a000" stroke-width="1"/>`,
+    glasses: `<circle cx="43" cy="40" r="6.5" stroke="${ink}" stroke-width="2" fill="#fff3"/><circle cx="57" cy="40" r="6.5" stroke="${ink}" stroke-width="2" fill="#fff3"/><path d="M49.5 40h1" stroke="${ink}" stroke-width="2"/>`,
+  }[AV.acc[a.acc]];
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><rect x="-50" y="-50" width="200" height="200" fill="${AV.bg[a.bg]}"/>` +
+    `<path d="M18 100c0-22 14-34 32-34s32 12 32 34z" fill="${body}"/><circle cx="50" cy="40" r="20" fill="${body}"/>` +
+    `${eyes}${acc}</svg>`;
+}
+let myAvatar;
+// A new random lil guy every time you enter (server makes the color unique in the room),
+// unless you saved one in settings: that one is remembered and always used.
+let avatarCustom = false;
+try { const c = localStorage.getItem('teAvatarCustom'); if (c) { myAvatar = cleanAvatar(JSON.parse(c)); avatarCustom = true; } } catch {}
+if (!myAvatar) myAvatar = randomAvatar();
+localStorage.removeItem('teAvatar'); // old auto-saved random one
+
+// A person's color = their lil guy's body color. Used for call outline + name in chat.
+function colorOf(id) {
+  if (id === myId) return AV.body[myAvatar.body];
+  const u = users.find((x) => x.id === id);
+  return u ? AV.body[cleanAvatar(u.avatar).body] : null;
+}
+function recolorNames() {
+  document.querySelectorAll('#msgs b[data-uid]').forEach((b) => { const c = colorOf(b.dataset.uid); if (c) b.style.color = c; });
+}
+
+// ---------------- call (WebRTC mesh; server only relays signaling) ----------------
+// STUN by default; the server adds a TURN relay when one is configured (needed across some networks, e.g. mobile data).
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+fetch('/ice').then((r) => r.json()).then((j) => { if (Array.isArray(j.iceServers) && j.iceServers.length) ICE.iceServers = j.iceServers; }).catch(() => {});
+const MIC_CONSTRAINTS = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+const peers = new Map(); // userId -> { pc, senders: {audio, video}, stream }
+const tiles = new Map(); // userId -> { tile, video, avatar, avKey, label, micOff }
+let inCall = false;
+// Real device tracks only exist while switched on. Off = track stopped (camera light / mic indicator go off).
+const local = { audio: null, video: null };
+const localStream = new MediaStream();
+
+const ICON = {
+  mic: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>',
+  cam: '<svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/></svg>',
+};
+
+function ensureTile(id) {
+  if (tiles.has(id)) return tiles.get(id);
+  const tile = document.createElement('div');
+  tile.className = 'tile novid';
+  const v = document.createElement('video');
+  v.autoplay = true; v.playsInline = true;
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  const label = document.createElement('div');
+  label.className = 'lbl';
+  const micOff = document.createElement('div');
+  micOff.className = 'micOff';
+  micOff.innerHTML = ICON.mic;
+  micOff.title = 'Mic off';
+  tile.append(v, avatar, label, micOff);
+  mainEl.appendChild(tile);
+  const t = { tile, video: v, avatar, avKey: '', label, micOff, ar: 4 / 3, vidAr: 0 };
+  tiles.set(id, t);
+  hookTile(id, t);
+  return t;
+}
+
+// My own tile gets small mic/cam buttons that show on hover.
+function addTileControls(t) {
+  if (t.ctl) return;
+  const ctl = document.createElement('div');
+  ctl.className = 'tileCtl';
+  const mk = (kind) => {
+    const b = document.createElement('button');
+    b.className = 'ic ' + kind;
+    b.innerHTML = ICON[kind];
+    b.onclick = (e) => { e.stopPropagation(); toggleDevice(kind === 'cam' ? 'video' : 'audio'); };
+    ctl.appendChild(b);
+    return b;
+  };
+  t.micBtn = mk('mic');
+  t.camBtn = mk('cam');
+  t.tile.appendChild(ctl);
+  t.ctl = ctl;
+}
+
+function renderTiles() {
+  for (const [id, t] of tiles) if (!users.some((u) => u.id === id)) { t.tile.remove(); tiles.delete(id); delete L.tiles[id]; }
+  for (const u of users) {
+    const t = ensureTile(u.id);
+    const me = u.id === myId;
+    const camOn = u.inCall && (me ? !!local.video : u.cam);
+    t.tile.classList.toggle('me', me);
+    t.tile.classList.toggle('incall', !!u.inCall);
+    t.tile.classList.toggle('novid', !camOn);
+    updateAr(t);
+    t.micOff.hidden = !u.inCall || (me ? !!local.audio : u.mic);
+    t.label.textContent = (me ? 'You' : u.name) + (u.inCall ? '' : ' · not in call');
+    const av = JSON.stringify(me ? myAvatar : cleanAvatar(u.avatar));
+    if (t.avKey !== av) { t.avKey = av; t.avatar.innerHTML = avatarSvg(JSON.parse(av)); }
+    t.tile.style.setProperty('--uc', AV.body[JSON.parse(av).body]);
+    if (me) {
+      // Never play my own audio back to me (feedback).
+      t.video.muted = true; t.video.volume = 0;
+      const want = inCall ? localStream : null;
+      if (t.video.srcObject !== want) t.video.srcObject = want;
+      addTileControls(t);
+      t.micBtn.classList.toggle('off', !local.audio);
+      t.camBtn.classList.toggle('off', !local.video);
+      t.micBtn.title = local.audio ? 'Turn mic off' : 'Turn mic on';
+      t.camBtn.title = local.video ? 'Turn camera off' : 'Turn camera on';
+      t.ctl.hidden = !inCall;
+    }
+  }
+  layout();
+}
+
+const avState = () => ({ cam: !!local.video, mic: !!local.audio });
+
+// kind: 'audio' | 'video'. On: open the device. Off: stop the track so the hardware is released.
+// Every device track this page ever opened, so "off" can't miss one.
+const opened = { audio: new Set(), video: new Set() };
+const pending = { audio: false, video: false };
+
+function stopDevice(kind) {
+  for (const tr of opened[kind]) { tr.onended = null; tr.stop(); localStream.removeTrack(tr); }
+  opened[kind].clear();
+  local[kind] = null;
+}
+
+async function toggleDevice(kind) {
+  if (!inCall || pending[kind]) return; // ignore clicks while the device is still opening
+  if (local[kind]) {
+    stopDevice(kind);
+  } else {
+    pending[kind] = true;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia(kind === 'audio' ? { audio: MIC_CONSTRAINTS } : { video: true });
+      s.getTracks().forEach((t) => opened[t.kind].add(t));
+      const tr = s.getTracks().find((t) => t.kind === kind);
+      if (!inCall || !tr) { s.getTracks().forEach((t) => { t.stop(); opened[t.kind].delete(t); }); return; }
+      local[kind] = tr;
+      localStream.addTrack(tr);
+      tr.onended = () => { if (local[kind] === tr) { stopDevice(kind); pushTracks(); } };
+    } catch (e) {
+      addMsg({ system: true, text: `Couldn't turn on the ${kind === 'audio' ? 'mic' : 'camera'}: ${e.name}` + (location.protocol === 'http:' && location.hostname !== 'localhost' ? ' (needs the https link)' : '') });
+    } finally {
+      pending[kind] = false;
+    }
+  }
+  pushTracks();
+}
+// Closing / leaving the page always releases camera + mic.
+addEventListener('pagehide', () => { stopDevice('audio'); stopDevice('video'); });
+
+// Send current tracks (or nothing) to every peer, then tell the room.
+function pushTracks() {
+  for (const p of peers.values()) {
+    p.senders.audio?.replaceTrack(local.audio).catch(() => {});
+    p.senders.video?.replaceTrack(local.video).catch(() => {});
+  }
+  socket.emit('av-state', avState());
+  renderTiles();
+}
+
+function createPeer(id, initiator) {
+  const pc = new RTCPeerConnection(ICE);
+  const t = ensureTile(id);
+  const peer = { pc, senders: {}, stream: new MediaStream() };
+  peers.set(id, peer);
+  t.video.muted = false;
+  t.video.srcObject = peer.stream;
+
+  if (initiator) {
+    // Fixed audio + video slots for the whole call; turning devices on/off only swaps the track.
+    peer.senders.audio = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
+    peer.senders.video = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+    peer.senders.audio.replaceTrack(local.audio);
+    peer.senders.video.replaceTrack(local.video);
+  }
+
+  pc.onicecandidate = (e) => e.candidate && socket.emit('rtc-signal', { to: id, data: { candidate: e.candidate } });
+  pc.ontrack = (e) => {
+    if (!peer.stream.getTracks().includes(e.track)) peer.stream.addTrack(e.track);
+    t.video.play?.().catch(() => {});
+  };
+  pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) dropPeer(id); };
+
+  if (initiator) {
+    pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => socket.emit('rtc-signal', { to: id, data: { sdp: pc.localDescription } }));
+  }
+  return peer;
+}
+
+function dropPeer(id) {
+  const p = peers.get(id);
+  if (!p) return;
+  p.pc.close();
+  peers.delete(id);
+  const t = tiles.get(id);
+  if (t) t.video.srcObject = null;
+}
+
+socket.on('rtc-peers', (ids) => ids.forEach((id) => createPeer(id, true)));
+socket.on('rtc-left', dropPeer);
+socket.on('rtc-signal', async ({ from, data }) => {
+  if (!inCall) return;
+  const peer = peers.get(from) || createPeer(from, false);
+  const pc = peer.pc;
+  try {
+    if (data.sdp) {
+      await pc.setRemoteDescription(data.sdp);
+      if (data.sdp.type === 'offer') {
+        // Answerer: reuse the offer's audio/video slots for sending too.
+        for (const tr of pc.getTransceivers()) {
+          const kind = tr.receiver.track.kind;
+          tr.direction = 'sendrecv';
+          peer.senders[kind] = tr.sender;
+          await tr.sender.replaceTrack(local[kind]);
+        }
+        await pc.setLocalDescription(await pc.createAnswer());
+        socket.emit('rtc-signal', { to: from, data: { sdp: pc.localDescription } });
+      }
+    } else if (data.candidate) {
+      await pc.addIceCandidate(data.candidate);
+    }
+  } catch (e) { console.warn('rtc', e); }
+});
+
+// Join with camera and mic OFF: no device is opened until the user turns one on.
+function joinCall() {
+  inCall = true;
+  socket.emit('rtc-join', avState());
+  $('#callBtn').textContent = 'Leave call';
+  $('#callBtn').classList.add('on');
+  renderTiles();
+}
+function leaveCall() {
+  inCall = false;
+  socket.emit('rtc-leave');
+  for (const id of [...peers.keys()]) dropPeer(id);
+  stopDevice('audio');
+  stopDevice('video');
+  $('#callBtn').textContent = 'Join call';
+  $('#callBtn').classList.remove('on');
+  renderTiles();
+}
+$('#callBtn').onclick = () => (inCall ? leaveCall() : joinCall());
+
+// ---------------- settings: edit my lil guy ----------------
+let draftAvatar = null;
+function renderSettings() {
+  $('#avPreview').innerHTML = avatarSvg(draftAvatar);
+  for (const k of AV_KEYS) $(`#av_${k}`).textContent = k === 'acc' || k === 'eyes' ? AV[k][draftAvatar[k]] : `${draftAvatar[k] + 1}/${AV[k].length}`;
+}
+$('#settingsBtn').onclick = () => { draftAvatar = { ...myAvatar }; renderSettings(); $('#settings').showModal(); };
+$('#settings').addEventListener('click', (e) => {
+  const step = e.target.dataset.step, k = e.target.dataset.k;
+  if (step && k) { draftAvatar[k] = (draftAvatar[k] + +step + AV[k].length) % AV[k].length; renderSettings(); }
+});
+$('#avRandom').onclick = () => { draftAvatar = randomAvatar(); renderSettings(); };
+$('#avSave').onclick = () => {
+  myAvatar = cleanAvatar(draftAvatar);
+  avatarCustom = true;
+  localStorage.setItem('teAvatarCustom', JSON.stringify(myAvatar));
+  socket.emit('avatar', myAvatar);
+  $('#settings').close();
+  renderTiles();
+};
+$('#avCancel').onclick = () => $('#settings').close();
+
+// ======================================================================
+// Join
+// ======================================================================
+// ---------------- room name + theme ----------------
+const THEMES = [
+  { id: 'classic', name: 'Classic', sw: ['#111', '#2b2b2b', '#2a6'] },
+  { id: 'midnight', name: 'Midnight', sw: ['#0b1020', '#18223f', '#6b8cff'] },
+  { id: 'cinema', name: 'Cinema', sw: ['#100606', '#2a1111', '#e0b24a'] },
+  { id: 'forest', name: 'Forest', sw: ['#0c140f', '#1a2e22', '#7ccf7c'] },
+  { id: 'synthwave', name: 'Synthwave', sw: ['#140a24', '#29164a', '#d6247f'] },
+  { id: 'cozy', name: 'Cozy', sw: ['#1a140f', '#33271d', '#f0a656'] },
+  { id: 'light', name: 'Light', sw: ['#eef0f3', '#ffffff', '#1f9d55'] },
+];
+const applyTheme = (id) => { document.documentElement.dataset.theme = THEMES.some((t) => t.id === id) ? id : 'classic'; };
+const slugify = (t) => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+
+// Theme picker: swatch buttons; onPick(id) when one is clicked.
+function themePicker(box, selected, onPick) {
+  box.textContent = '';
+  for (const t of THEMES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.theme = t.id;
+    b.className = t.id === selected ? 'sel' : '';
+    const sw = document.createElement('span');
+    sw.className = 'sw';
+    b.append(sw, document.createTextNode(t.name));
+    b.onclick = () => { box.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b)); onPick(t.id); };
+    box.appendChild(b);
+  }
+}
+
+let roomSlug = null, roomMeta = { title: 'groupwatching', theme: 'classic' };
+function applyMeta(m) {
+  if (!m) return;
+  roomMeta = m;
+  $('#siteTitle').textContent = m.title;
+  document.title = m.title + ' · groupwatching';
+  applyTheme(m.theme);
+}
+socket.on('meta', applyMeta);
+
+// Join screen: new room → pick a theme; existing room → show its name + theme.
+let joinTheme = 'classic', infoT = null, infoReq = 0;
+themePicker($('#joinThemes'), joinTheme, (id) => { joinTheme = id; applyTheme(id); });
+async function checkRoom() {
+  const raw = $('#roomIn').value.trim(), slug = slugify(raw), req = ++infoReq;
+  if (!slug) { $('#roomInfo').textContent = ''; $('#joinThemes').hidden = true; $('#joinTitle').textContent = 'groupwatching'; return; }
+  const info = await fetch('/room-info?room=' + encodeURIComponent(slug)).then((r) => r.json()).catch(() => null);
+  if (!info || req !== infoReq) return;
+  const info2 = $('#roomInfo');
+  info2.textContent = '';
+  if (info.exists) {
+    const b = document.createElement('b'); b.textContent = info.title;
+    info2.append('Joining ', b, ` · ${info.people} ${info.people === 1 ? 'person' : 'people'} here · theme: ${info.theme}`);
+    $('#joinThemes').hidden = true;
+    $('#joinTitle').textContent = info.title;
+    applyTheme(info.theme);
+  } else {
+    info2.append('New room. Pick its theme (you can change it later in ⚙):');
+    $('#joinThemes').hidden = false;
+    $('#joinTitle').textContent = raw;
+    applyTheme(joinTheme);
+  }
+}
+$('#roomIn').addEventListener('input', () => { clearTimeout(infoT); infoT = setTimeout(checkRoom, 250); });
+
+// Settings → Room
+let setTheme = null;
+$('#settingsBtn').addEventListener('click', () => {
+  $('#roomTitleIn').value = roomMeta.title;
+  setTheme = roomMeta.theme;
+  themePicker($('#setThemes'), setTheme, (id) => { setTheme = id; });
+});
+$('#roomSave').onclick = () => {
+  socket.emit('meta', { title: $('#roomTitleIn').value.trim(), theme: setTheme });
+  $('#settings').close();
+};
+
+const params = new URLSearchParams(location.search);
+$('#nameIn').value = localStorage.getItem('28name') || '';
+if (params.get('room')) {
+  // invite link: show the room's real name if it exists
+  $('#roomIn').value = params.get('room');
+  fetch('/room-info?room=' + encodeURIComponent(params.get('room'))).then((r) => r.json()).then((i) => { if (i.exists) $('#roomIn').value = i.title; checkRoom(); }).catch(() => {});
+}
+
+// Ask for camera + mic permission up front (on the Join click), then release the devices at once:
+// you join with both OFF, and turning them on later needs no extra prompt.
+async function askAvPermission() {
+  const md = navigator.mediaDevices;
+  if (!md?.getUserMedia) return 'unavailable';
+  try {
+    const states = await Promise.all(['camera', 'microphone'].map((n) => navigator.permissions.query({ name: n }).then((r) => r.state)));
+    if (states.every((x) => x === 'granted')) return 'granted';
+  } catch { /* permissions API not supported for these names (e.g. Safari): just ask */ }
+  const grab = async (c) => { const st = await md.getUserMedia(c); st.getTracks().forEach((t) => t.stop()); };
+  try { await grab({ audio: true, video: true }); return 'granted'; }
+  catch (e) {
+    if (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') {
+      try { await grab({ audio: true }); return 'mic-only'; } catch {}
+    }
+    return e.name;
+  }
+}
+
+$('#joinForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.submitter || $('#joinForm button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Joining…';
+  const perm = await askAvPermission();
+  const name = $('#nameIn').value.trim(), title = $('#roomIn').value.trim();
+  const room = roomSlug = slugify(title) || Math.random().toString(36).slice(2, 8);
+  localStorage.setItem('28name', name);
+  history.replaceState(null, '', '?room=' + encodeURIComponent(room));
+  $('#join').hidden = true;
+  $('#app').hidden = false;
+  socket.connect();
+  socket.once('connect', async () => {
+    await syncClock();
+    socket.emit('join', { room, name, avatar: myAvatar, custom: avatarCustom, title, theme: joinTheme }, ({ id, state, layout: lay, avatar: given, meta }) => {
+      if (given) myAvatar = cleanAvatar(given);
+      applyMeta(meta);
+      myId = id; if (lay) L = cleanLayout(lay); applyState(state, true); layout();
+      joinCall(); // always in the call, camera + mic off
+      if (perm === 'unavailable') addMsg({ system: true, text: 'Camera/mic need the https link on this device. You can still watch and chat.' });
+      else if (perm !== 'granted' && perm !== 'mic-only') addMsg({ system: true, text: 'Camera/mic access was blocked. Allow it in the browser’s site settings to use them.' });
+      else if (perm === 'mic-only') addMsg({ system: true, text: 'No camera found; mic only.' });
+    });
+  });
+};
+// Re-join after a dropped connection.
+let serverBuild = null;
+socket.on('build', (b) => {
+  if (serverBuild && b !== serverBuild) { stopDevice('audio'); stopDevice('video'); location.reload(); }
+  serverBuild = b;
+});
+socket.on('connect', () => {
+  if (myId) socket.emit('join', { room: roomSlug, name: $('#nameIn').value.trim(), avatar: myAvatar, custom: avatarCustom }, ({ id, state, layout: lay, avatar: given }) => {
+      if (given) myAvatar = cleanAvatar(given);
+    myId = id; if (lay) L = cleanLayout(lay); applyState(state, true); layout();
+    if (inCall) leaveCall();
+    joinCall(); // back in the call after a reconnect (devices off)
+  });
+});
+
+$('#copyLink').onclick = async () => {
+  let link = location.href;
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    const lan = await fetch('/lan').then((r) => r.json()).catch(() => ({}));
+    if (lan.ip) link = `https://${lan.ip}:${lan.httpsPort}/${location.search}`;
+  }
+  navigator.clipboard?.writeText(link).catch(() => {});
+  setStatus('Invite link: ' + link);
+};
+
+// ======================================================================
+// Subtitles: one .srt / .vtt per room, shown to everyone over the video.
+// Load from a file (button or drag-and-drop anywhere) or from OpenSubtitles (searched through our server).
+// Timing offset, size and "show for me" are per viewer.
+// ======================================================================
+let subCues = [], subMeta = null, subOffset = 0, subShown = '';
+const subPrefs = JSON.parse(localStorage.getItem('teSubs') || '{}');
+let subSize = subPrefs.size || 1, subShow = subPrefs.show !== false;
+const saveSubPrefs = () => localStorage.setItem('teSubs', JSON.stringify({ size: subSize, show: subShow }));
+
+function parseTime(t) {
+  const m = t.trim().match(/(?:(\d+):)?(\d{1,2}):(\d{1,2})[,.](\d{1,3})/);
+  if (!m) return null;
+  return (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4].padEnd(3, '0')) / 1000;
+}
+function parseSubs(text) {
+  const cues = [];
+  const blocks = String(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n').split(/\n{2,}/);
+  for (const b of blocks) {
+    const lines = b.split('\n');
+    const i = lines.findIndex((l) => l.includes('-->'));
+    if (i < 0) continue;
+    const [a, z] = lines[i].split('-->');
+    const s = parseTime(a), e = parseTime(z);
+    if (s == null || e == null) continue;
+    const body = lines.slice(i + 1).join('\n').replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '').trim();
+    if (body) cues.push({ s, e, text: body });
+  }
+  return cues.sort((x, y) => x.s - y.s);
+}
+function cueAt(t) {
+  let lo = 0, hi = subCues.length - 1, found = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (subCues[mid].s <= t) { found = mid; lo = mid + 1; } else hi = mid - 1; }
+  // overlapping cues: show every cue that covers t, a few back from the last one that started
+  const out = [];
+  for (let k = Math.max(0, found - 4); k <= found; k++) if (subCues[k].s <= t && t < subCues[k].e) out.push(subCues[k].text);
+  return out.join('\n');
+}
+function renderSubs() {
+  const el = $('#subs');
+  const text = subShow && subCues.length && player && player !== extPlayer && roomState?.media ? cueAt(player.time() - subOffset) : '';
+  if (text === subShown) return;
+  subShown = text;
+  el.textContent = '';
+  for (const [i, line] of text.split('\n').entries()) { if (i) el.append('\n'); const s = document.createElement('span'); s.textContent = line; el.append(s); }
+}
+setInterval(renderSubs, 100);
+
+function updateSubUi() {
+  $('#subName').textContent = subMeta ? `${subMeta.name}${subMeta.by ? ' · added by ' + subMeta.by : ''}` : 'none loaded';
+  $('#subRemove').disabled = !subMeta;
+  $('#ccBtn').classList.toggle('on', !!subMeta && subShow);
+  $('#subOffLbl').textContent = (subOffset > 0 ? '+' : '') + subOffset.toFixed(1) + 's';
+  $('#subShow').checked = subShow;
+  document.querySelectorAll('#subPanel [data-size]').forEach((b) => b.classList.toggle('sel', +b.dataset.size === subSize));
+  $('#subs').style.setProperty('--subSize', subSize);
+}
+socket.on('subs', (s) => {
+  subMeta = s; subCues = s ? parseSubs(s.text) : []; subOffset = 0; subShown = null;
+  updateSubUi(); renderSubs();
+});
+
+// Bytes -> text: UTF-8, or Windows-1252 for older subtitle files.
+function decodeSub(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1252').decode(buf); }
+}
+function shareSubs(name, text) {
+  const n = parseSubs(text).length;
+  if (!n) { setStatus(`No subtitle lines found in ${name}`); return false; }
+  if (text.length > 2.5e6) { setStatus('Subtitle file is too big'); return false; }
+  socket.emit('subs', { name, text });
+  return true;
+}
+async function loadSubFile(file) {
+  if (!file) return;
+  if (!/\.(srt|vtt|txt)$/i.test(file.name)) { setStatus(`${file.name}: use an .srt or .vtt file`); return; }
+  if (file.size > 2.5e6) { setStatus('Subtitle file is too big'); return; }
+  shareSubs(file.name, decodeSub(await file.arrayBuffer()));
+}
+
+// panel
+let osEnabled = null;
+function setSubPanel(open) {
+  $('#subPanel').hidden = !open;
+  if (!open) return;
+  updateSubUi();
+  if (!$('#osQ').value && roomState?.media?.url) {
+    try {
+      const last = decodeURIComponent(new URL(roomState.media.url).pathname.split('/').pop() || '');
+      const guess = last.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[._]+/g, ' ').trim();
+      if (guess && !/^(index|master|playlist|manifest|watch)$/i.test(guess)) $('#osQ').value = guess;
+    } catch {}
+  }
+  if (osEnabled === null) {
+    fetch('/subs/status').then((r) => r.json()).then((j) => { osEnabled = !!j.opensubtitles; osNote(); }).catch(() => {});
+  } else osNote();
+}
+function osNote() {
+  if (osEnabled !== false || $('#osRes').childElementCount) return;
+  const m = document.createElement('div'); m.className = 'msg';
+  m.innerHTML = 'OpenSubtitles search needs a free API key on the server. Put it in <code>groupwatching/opensubtitles.key</code> and restart. Loading a file works without it.';
+  $('#osRes').replaceChildren(m);
+}
+const lang0 = (navigator.language || 'en').slice(0, 2).toLowerCase();
+const langOpt = [...$('#osLang').options].find((o) => o.value.split(',')[0].startsWith(lang0));
+if (langOpt) $('#osLang').value = langOpt.value;
+
+async function osSearch() {
+  const q = $('#osQ').value.trim();
+  if (!q) return $('#osQ').focus();
+  const box = $('#osRes');
+  const msg = (t) => { const m = document.createElement('div'); m.className = 'msg'; m.textContent = t; box.replaceChildren(m); };
+  msg('Searching…');
+  const r = await fetch(`/subs/search?q=${encodeURIComponent(q)}&lang=${encodeURIComponent($('#osLang').value)}`).catch(() => null);
+  const j = await r?.json().catch(() => null);
+  if (!r || !j) return msg('Could not reach the server.');
+  if (j.error === 'no-key') { osEnabled = false; box.textContent = ''; return osNote(); }
+  if (j.error) return msg(j.error);
+  if (!j.results.length) return msg('Nothing found. Try the exact title, or an IMDb id like tt0133093.');
+  box.textContent = '';
+  for (const s of j.results) {
+    const b = document.createElement('button'); b.type = 'button';
+    const t = document.createElement('span'); t.className = 't'; t.textContent = s.name;
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = '↓' + (s.downloads >= 1000 ? Math.round(s.downloads / 1000) + 'k' : s.downloads);
+    const d = document.createElement('span'); d.className = 'd';
+    d.textContent = [s.title + (s.year ? ` (${s.year})` : ''), s.season ? `S${s.season}E${s.episode ?? '?'}` : '', s.lang?.toUpperCase(), s.hi ? 'hearing impaired' : ''].filter(Boolean).join(' · ');
+    b.append(t, n, d);
+    b.onclick = async () => {
+      b.disabled = true; d.textContent = 'Downloading…';
+      const dr = await fetch(`/subs/download?fileId=${s.fileId}`).catch(() => null);
+      const dj = await dr?.json().catch(() => null);
+      b.disabled = false;
+      if (!dj || dj.error) { d.textContent = dj?.error || 'Download failed'; return; }
+      if (shareSubs(dj.name, dj.text)) d.textContent = 'Loaded for everyone' + (dj.remaining != null ? ` · ${dj.remaining} downloads left today` : '');
+    };
+    box.append(b);
+  }
+}
+
+$('#ccBtn').onclick = (e) => { e.stopPropagation(); setSubPanel($('#subPanel').hidden); };
+$('#subFileBtn').onclick = () => $('#subFile').click();
+$('#subFile').onchange = (e) => { loadSubFile(e.target.files[0]); e.target.value = ''; };
+$('#osGo').onclick = osSearch;
+$('#osQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); osSearch(); } });
+$('#subRemove').onclick = () => socket.emit('subs', null);
+$('#subShow').onchange = (e) => { subShow = e.target.checked; saveSubPrefs(); subShown = null; updateSubUi(); renderSubs(); };
+document.querySelectorAll('#subPanel [data-off]').forEach((b) => (b.onclick = () => { subOffset = Math.round((subOffset + +b.dataset.off) * 10) / 10; subShown = null; updateSubUi(); renderSubs(); }));
+document.querySelectorAll('#subPanel [data-size]').forEach((b) => (b.onclick = () => { subSize = +b.dataset.size; saveSubPrefs(); updateSubUi(); }));
+document.addEventListener('pointerdown', (e) => { if (!$('#subPanel').hidden && !e.target.closest('#subPanel, #ccBtn')) setSubPanel(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setSubPanel(false); });
+updateSubUi();
+
+// drag and drop a subtitle file anywhere in the room
+let dragDepth = 0;
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+window.addEventListener('dragenter', (e) => { if (!hasFiles(e) || $('#app').hidden) return; dragDepth++; $('#dropZone').hidden = false; });
+window.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $('#dropZone').hidden = true; } });
+window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; $('#dropZone').hidden = true;
+  if (!$('#app').hidden) loadSubFile(e.dataTransfer.files[0]);
+});

@@ -1,0 +1,7 @@
+node_modules
+certs
+opensubtitles.key
+.env
+.env.*
+.DS_Store
+*.zip
