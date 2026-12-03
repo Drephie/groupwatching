@@ -105,8 +105,19 @@
           <video id="video" playsinline preload="auto"></video>
           <div id="ytHolder"><div id="yt"></div></div>
           <div id="empty">
-            <div class="emptyHead"><b>Nothing playing yet</b><span>Paste a link above. Meanwhile, play something together.</span></div>
-            <div id="gameTabs" role="tablist" aria-label="Games"><button type="button" role="tab" data-g="sudoku" aria-selected="true">Sudoku</button><button type="button" role="tab" data-g="checkers" aria-selected="false">Checkers</button><button type="button" role="tab" data-g="tetris" aria-selected="false">Tetris</button></div>
+            <div class="emptyHead">
+              <b>Nothing is playing</b>
+              <p class="emptyLine">Load a link above, or
+                <span class="gameMenuWrap"><button type="button" id="playGameBtn" class="pri" aria-haspopup="menu" aria-expanded="false">Play a game</button>
+                  <span id="gameMenu" role="menu" hidden>
+                    <button type="button" role="menuitem" data-g="sudoku"><b>Sudoku</b><small>Everyone fills the same grid</small></button>
+                    <button type="button" role="menuitem" data-g="checkers"><b>Checkers</b><small>Two players, the rest watch</small></button>
+                    <button type="button" role="menuitem" data-g="tetris"><b>Tetris</b><small>Your own board, shared scores</small></button>
+                  </span>
+                </span>
+              </p>
+            </div>
+            <div id="gameTabs" role="tablist" aria-label="Games" hidden><button type="button" role="tab" data-g="sudoku" aria-selected="true">Sudoku</button><button type="button" role="tab" data-g="checkers" aria-selected="false">Checkers</button><button type="button" role="tab" data-g="tetris" aria-selected="false">Tetris</button><button type="button" class="gameClose" id="gameClose" aria-label="Close the game" title="Close the game"><svg class="i"><use href="#i-x"/></svg></button></div>
             <div id="sudoku" class="game" hidden>
               <div class="sdkGrid" id="sdkGrid" tabindex="0" role="grid" aria-label="Shared sudoku: pick a cell, then type a number"></div>
               <div class="sdkSide">
@@ -172,8 +183,8 @@
         <div class="winHead">
           <span class="wt" title="Drag a camera out to float it. Drop it here to dock it.">Call</span>
           <button id="callBtn">Join call</button>
-          <button id="micBtn" class="tog" hidden aria-pressed="false"><svg class="i"><use href="#i-mic"/></svg><span>Mic</span></button>
-          <button id="camBtn" class="tog" hidden aria-pressed="false"><svg class="i"><use href="#i-video"/></svg><span>Camera</span></button>
+          <button id="micBtn" class="tog dev" hidden aria-pressed="false" aria-label="Mic"><svg class="i"><use href="#i-mic"/></svg></button>
+          <button id="camBtn" class="tog dev" hidden aria-pressed="false" aria-label="Camera"><svg class="i"><use href="#i-video"/></svg></button>
           <label id="micVolBox" class="hVol" hidden title="Your mic volume: how loud you sound to others"><span class="hl">My mic</span><input id="micVol" type="range" min="0" max="2" step="0.05" aria-label="Your mic volume" /><span id="micVolPct"></span></label>
           <label id="callVolBox" class="hVol" hidden title="Call volume: how loud everyone sounds to you (only on this device)"><span class="hl">Call volume</span><input id="callVol" type="range" min="0" max="1" step="0.05" aria-label="Call volume (only for you)" /></label>
           <button class="hideWin icon" data-win="cams" title="Hide" aria-label="Hide call"><svg class="i"><use href="#i-minus"/></svg></button>

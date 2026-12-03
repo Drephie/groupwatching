@@ -925,7 +925,7 @@ const AV = {
   bg: ['#1c2340', '#2a1838', '#123236', '#3a1a20', '#2b2a1a', '#202227', '#163024', '#e9d6b0'],
   // person colours (bowling balls); also the name colour in chat, the tile outline and the name plate
   body: ['#ff4d5e', '#ff8a2b', '#ffc53d', '#9be35a', '#3fe0b0', '#35c8ff', '#4f7bff', '#a07bff', '#ff5cc8', '#ff8f7a'],
-  acc: ['none', 'cap', 'beanie', 'headphones', 'crown', 'party hat', 'bowler hat', 'antenna'],
+  acc: ['none', 'headphones', 'crown', 'bowler hat', 'antenna'],
   eyes: ['dots', 'happy', 'sleepy', 'wink', 'shades', 'wide'],
   mouth: ['smile', 'grin', 'flat', 'oh', 'tongue', 'none'],
 };
@@ -962,11 +962,8 @@ function avatarSvg(a, view = 'full') {
   }[AV.mouth[a.mouth]];
   const top = {
     none: '',
-    cap: `<path d="M33 29Q33 14 50 14T67 29z" fill="${paper}"/><path d="M50 25.5h19.5a3 3 0 0 1 0 6H50z" fill="${ink}"/><circle cx="50" cy="14.5" r="2" fill="${ink}"/>`,
-    beanie: `<path d="M32.5 30Q32.5 12 50 12T67.5 30z" fill="${ink}"/><rect x="31" y="25.5" width="38" height="7" rx="3.5" fill="${paper}"/><circle cx="50" cy="10.5" r="4" fill="${paper}"/>`,
     headphones: `<path d="M30.5 38Q30.5 14.5 50 14.5T69.5 38" stroke="${ink}" stroke-width="4" fill="none"/><rect x="26" y="31" width="8.5" height="14" rx="3.5" fill="${ink}"/><rect x="65.5" y="31" width="8.5" height="14" rx="3.5" fill="${ink}"/>`,
     crown: `<path d="M36.5 22.5l1.5-13 6.5 6 5.5-9 5.5 9 6.5-6 1.5 13z" fill="#ffc53d" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>`,
-    'party hat': `<path d="M41.5 21L50 1.5 58.5 21z" fill="${paper}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/><path d="M45.3 12.3l7.5 2.6M43 17.6l12.6 2.4" stroke="${ink}" stroke-width="1.8"/><circle cx="50" cy="2.5" r="2.8" fill="${ink}"/>`,
     'bowler hat': `<path d="M38 22Q38 7 50 7T62 22z" fill="${ink}"/><ellipse cx="50" cy="22" rx="18" ry="3.6" fill="${ink}"/><path d="M38.5 18.5h23" stroke="${paper}" stroke-width="2"/>`,
     antenna: `<path d="M50 19V7" stroke="${ink}" stroke-width="2.4"/><circle cx="50" cy="5.5" r="4" fill="${paper}" stroke="${ink}" stroke-width="2"/>`,
   }[AV.acc[a.acc]];
@@ -984,7 +981,15 @@ let myAvatar;
 // A new random lil guy every time you enter (server makes the color unique in the room),
 // unless you saved one in settings: that one is remembered and always used.
 let avatarCustom = false;
-try { const c = localStorage.getItem('teAvatarCustom'); if (c) { myAvatar = cleanAvatar(JSON.parse(c)); avatarCustom = true; } } catch {}
+try {
+  const c = localStorage.getItem('teAvatarCustom');
+  if (c) {
+    const a = JSON.parse(c);
+    // saved before the hat list shrank (8 -> 5): keep the same hat where it still exists
+    if (!a.v && Number.isInteger(a.acc)) a.acc = [0, 0, 0, 1, 2, 0, 3, 4][a.acc] ?? 0;
+    myAvatar = cleanAvatar(a); avatarCustom = true;
+  }
+} catch {}
 if (!myAvatar) myAvatar = randomAvatar();
 localStorage.removeItem('teAvatar'); // old auto-saved random one
 
@@ -1169,7 +1174,6 @@ function renderTiles() {
     b.hidden = !inCall;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
-    b.querySelector('span').textContent = name + (on ? ' on' : ' off');
     b.title = (on ? 'Turn ' : 'Turn ') + name.toLowerCase() + (on ? ' off' : ' on');
   }
   layout();
@@ -1377,13 +1381,13 @@ $('#settings').addEventListener('click', (e) => {
   draftAvatar[k] = (draftAvatar[k] + +btn.dataset.step + n) % n; renderSettings();
 });
 // three lil guys peeking over the join card
-$('#joinGuys').innerHTML = [{ body: 2, acc: 5, eyes: 1, mouth: 1 }, { body: 0, acc: 6, eyes: 0, mouth: 0 }, { body: 5, acc: 3, eyes: 3, mouth: 4 }]
+$('#joinGuys').innerHTML = [{ body: 2, acc: 2, eyes: 1, mouth: 1 }, { body: 0, acc: 3, eyes: 0, mouth: 0 }, { body: 5, acc: 1, eyes: 3, mouth: 4 }]
   .map((a) => avatarSvg({ bg: 0, ...a }, 'peek')).join('');
 $('#avRandom').onclick = () => { draftAvatar = randomAvatar(); renderSettings(); };
 $('#avSave').onclick = () => {
   myAvatar = cleanAvatar(draftAvatar);
   avatarCustom = true;
-  localStorage.setItem('teAvatarCustom', JSON.stringify(myAvatar));
+  localStorage.setItem('teAvatarCustom', JSON.stringify({ ...myAvatar, v: 2 }));
   socket.emit('avatar', myAvatar);
   $('#settings').close();
   renderTiles();
@@ -1919,14 +1923,30 @@ setInterval(() => { if (TT.score !== TT.sentScore) { TT.sentScore = TT.score; so
 requestAnimationFrame(ttTick);
 TT.grid = Array.from({ length: 20 }, () => Array(10).fill(''));
 
-// ---- game tabs
-let gameTab = localStorage.getItem('gwGame') || 'sudoku';
+// ---- games: none shown until someone picks one from "Play a game"; tabs switch, × closes
+let gameTab = null;
+const GAMES = ['sudoku', 'checkers', 'tetris'];
 function setGame(g) {
-  gameTab = g; localStorage.setItem('gwGame', g);
-  for (const b of $('#gameTabs').children) b.setAttribute('aria-selected', String(b.dataset.g === g));
-  for (const id of ['sudoku', 'checkers', 'tetris']) $('#' + id).hidden = id !== g;
-  if (g !== 'tetris' && TT.playing) { /* freezes by itself while hidden */ }
-  if (g === 'sudoku') sdkRender(); else if (g === 'checkers') ckRender(); else ttUi();
+  gameTab = GAMES.includes(g) ? g : null;
+  $('#empty').classList.toggle('playing', !!gameTab);
+  $('#gameTabs').hidden = !gameTab;
+  for (const b of $('#gameTabs').querySelectorAll('[role=tab]')) b.setAttribute('aria-selected', String(b.dataset.g === gameTab));
+  for (const id of GAMES) $('#' + id).hidden = id !== gameTab;
+  if (gameTab === 'sudoku') sdkRender(); else if (gameTab === 'checkers') ckRender(); else if (gameTab === 'tetris') ttUi();
 }
-$('#gameTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setGame(b.dataset.g); });
+$('#gameTabs').addEventListener('click', (e) => { const b = e.target.closest('[role=tab]'); if (b) setGame(b.dataset.g); });
+$('#gameClose').onclick = () => { setGame(null); $('#playGameBtn').focus(); };
+const gameMenu = $('#gameMenu');
+function setGameMenu(open) {
+  gameMenu.hidden = !open; $('#playGameBtn').setAttribute('aria-expanded', String(open));
+  if (open) gameMenu.querySelector('button').focus();
+}
+$('#playGameBtn').onclick = () => setGameMenu(gameMenu.hidden);
+gameMenu.addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) { setGameMenu(false); setGame(b.dataset.g); } });
+gameMenu.addEventListener('keydown', (e) => {
+  const items = [...gameMenu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+  else if (e.key === 'Escape') { setGameMenu(false); $('#playGameBtn').focus(); }
+});
+document.addEventListener('pointerdown', (e) => { if (!gameMenu.hidden && !e.target.closest('.gameMenuWrap')) setGameMenu(false); });
 function gamesFetch() { sdkFetch(); ckFetch(); ttFetch(); setGame(gameTab); }
