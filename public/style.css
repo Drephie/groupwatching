@@ -148,6 +148,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--ring);
 .gutter:hover::after, .gutter.drag::after { background: var(--accent2); }
 #gChat:hover::after, #gChat.drag::after { width: 2px; }
 #gCams:hover::after, #gCams.drag::after { height: 2px; }
+#gCamsChat { cursor: row-resize; z-index: 6; background: transparent; }
+#gCamsChat::after { left: 20%; right: 20%; top: 50%; height: 2px; border-radius: 2px; background: var(--border2); }
+#gCamsChat:hover::after, #gCamsChat.drag::after { background: var(--accent2); }
 
 .win { display: flex; flex-direction: column; background: var(--panel); overflow: hidden; }
 #cams { background: var(--panel2); z-index: 2; }
@@ -163,10 +166,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--ring);
 .winHead button { height: 28px; font-size: 12px; padding: 0 10px; }
 .winHead button.icon { width: 28px; padding: 0; }
 .winHead .hideWin { margin-left: auto; }
-#users { color: var(--muted); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
-#users .who::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: var(--uc, var(--muted)); }
-#users svg.i { width: 12px; height: 12px; margin-left: 2px; vertical-align: -1px; color: var(--accent2); }
-#chat .winHead #users + #compactBtn { margin-left: auto; }
+#chat .winHead .wt + #compactBtn { margin-left: auto; }
 #chat .winHead #chatDock + .hideWin { margin-left: 0; }
 
 /* resize handle (bottom-right corner) for floating things */
@@ -438,7 +438,7 @@ html.noMobile #noMobile { position: fixed; inset: 0; z-index: 1000; display: gri
 
 /* ---------- /makeitrain: a chat message falls across everyone's screen ---------- */
 #rain { position: fixed; inset: 0; z-index: 200; pointer-events: none; overflow: hidden; }
-#rain span { position: absolute; top: -12vh; font: 400 var(--sz, 32px)/1 var(--display); color: var(--uc, var(--accent)); white-space: nowrap;
+#rain > span { position: absolute; top: -12vh; font: 400 var(--sz, 32px)/1 var(--display); color: var(--uc, var(--accent)); white-space: nowrap;
   -webkit-text-stroke: 1.5px #0009; paint-order: stroke fill; text-shadow: 0 3px 8px #0007;
   animation: rainfall var(--dur, 3s) cubic-bezier(.4, .05, .7, 1) var(--delay, 0s) forwards; opacity: 0; }
 @keyframes rainfall {
@@ -448,7 +448,7 @@ html.noMobile #noMobile { position: fixed; inset: 0; z-index: 1000; display: gri
   100% { opacity: 0; transform: translate3d(var(--dx, 0), 120vh, 0) rotate(var(--r1, 0deg)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  #rain span { animation: rainfade 2.4s ease var(--delay, 0s) forwards; top: var(--y, 40%); }
+  #rain > span { animation: rainfade 2.4s ease var(--delay, 0s) forwards; top: var(--y, 40%); }
   @keyframes rainfade { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
 }
 #cmdHint { margin: 0 8px -4px; padding: 6px 10px; border-radius: var(--r); background: var(--panel2); border: 1px solid var(--border2); font-size: 12px; color: var(--muted); }
@@ -545,3 +545,4 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 .ttBoard div { display: flex; align-items: center; gap: 6px; }
 .ttBoard i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .ttBoard span { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+#rain .x2 { font-size: 2em; } #rain em { font-style: italic; } #rain strong { -webkit-text-stroke-width: 3px; }

@@ -434,17 +434,17 @@ socket.on('chat', (m) => {
 // /makeitrain <text>: the text falls across everyone's screen, in the sender's colour.
 let rains = 0;
 function makeItRain(text, fromId) {
-  text = text.trim().slice(0, 40);
-  if (!text || rains >= 3) return;
+  text = text.trim().slice(0, 60);
+  if (!text.replace(/[*_#]/g, '').trim() || rains >= 3) return;
   rains++;
   const box = $('#rain') || $('#app').appendChild(Object.assign(document.createElement('div'), { id: 'rain' })); // inside #app, so it shows in fullscreen too
   if (player === extPlayer) toExt({ type: 'cmd', cmd: { action: 'rain', text, color: colorOf(fromId) || '#ffc23d' } }); // and over the video in the other tab
   box.setAttribute('aria-hidden', 'true');
-  const c = colorOf(fromId), n = text.length > 12 ? 24 : 36, rnd = (a, b) => a + Math.random() * (b - a);
+  const c = colorOf(fromId), n = text.replace(/[*_#]/g, '').length > 12 ? 24 : 36, rnd = (a, b) => a + Math.random() * (b - a);
   let last = 0;
   for (let i = 0; i < n; i++) {
     const sp = document.createElement('span');
-    sp.textContent = text;
+    sp.appendChild(formatText(text)); // *bold* _italic_ #big# work in the rain too
     const delay = rnd(0, 2.2), dur = rnd(2.4, 4.2);
     last = Math.max(last, delay + dur);
     sp.style.cssText = `left:${rnd(-5, 95)}%;--sz:${rnd(20, 56) | 0}px;--delay:${delay}s;--dur:${dur}s;--dx:${rnd(-8, 8)}vw;--r0:${rnd(-25, 25)}deg;--r1:${rnd(-40, 40)}deg;--y:${rnd(10, 80)}%` + (c ? `;--uc:${c}` : '');
@@ -592,12 +592,6 @@ $('#chatForm').onsubmit = (e) => {
 };
 socket.on('users', (list) => {
   users = list;
-  const ul = $('#users'); ul.textContent = '';
-  list.forEach((u, i) => {
-    const w = document.createElement('span'); w.className = 'who'; w.dataset.uid = u.id; w.textContent = u.name;
-    if (u.inCall) { w.insertAdjacentHTML('beforeend', '<svg class="i" aria-label="in the call"><use href="#i-mic"/></svg>'); }
-    ul.append(i ? ', ' : '', w);
-  });
   renderTiles();
   recolorNames();
 });
@@ -613,7 +607,7 @@ const app = $('#app');
 const mainEl = $('#main');
 const DEFAULT_LAYOUT = () => ({
   chat: { docked: true, dw: 0.24, x: 0.68, y: 0.06, w: 0.28, h: 0.6 },
-  cams: { dh: 0.24 },
+  cams: { dh: 0.24, ch: 0.5 }, // dh: bottom strip height; ch: share of the chat the cameras may use when they sit inside it
   tiles: {}, // userId -> { x, y, w }  (only floating tiles)
   compact: false, // cameras inside the chat
 });
@@ -630,7 +624,7 @@ function cleanLayout(o) {
   if (!o || typeof o !== 'object') return d;
   const c = o.chat || {};
   d.chat = { docked: c.docked !== false, dw: num(c.dw, d.chat.dw, 0.1, 0.7), x: num(c.x, d.chat.x), y: num(c.y, d.chat.y), w: num(c.w, d.chat.w, 0.1, 1), h: num(c.h, d.chat.h, 0.1, 1) };
-  d.cams = { dh: num(o.cams?.dh, d.cams.dh, 0.08, 0.7) };
+  d.cams = { dh: num(o.cams?.dh, d.cams.dh, 0.08, 0.7), ch: num(o.cams?.ch, d.cams.ch, 0.15, 0.75) };
   d.compact = o.compact === true;
   for (const [id, t] of Object.entries(o.tiles || {}).slice(0, 30)) {
     if (t && typeof t === 'object') d.tiles[id] = { x: num(t.x, 0.1), y: num(t.y, 0.1), w: num(t.w, 0.2, 0.04, 1) };
@@ -678,19 +672,21 @@ function gridCells(docked, cr, cols, maxH) {
 function chatCamGrid(docked, cr) {
   const n = docked.length;
   if (!n) return { cells: [], height: 0 };
-  const room = cr.h - HEAD;
+  const budget = L.cams.ch * (cr.h - HEAD); // the user can drag this with the handle under the cameras (max 75%)
   if (cr.w < STACK_W) {
-    const opts = [gridCells(docked, cr, 1, 0.75 * room), n > 2 ? gridCells(docked, cr, 2, 0.75 * room) : null].filter(Boolean);
+    // narrow chat: pick the column count that makes the cameras biggest within the budget
+    const opts = [];
+    for (let cols = 1; cols <= Math.min(n, 3); cols++) { const g = gridCells(docked, cr, cols, budget); if (g) opts.push(g); }
     return opts.sort((p, q) => q.tw - p.tw)[0] || null;
   }
-  const g = gridCells(docked, cr, Math.ceil(Math.sqrt(n)), Infinity);
-  return g && g.height <= 0.5 * room ? g : null;
+  const g = gridCells(docked, cr, Math.ceil(Math.sqrt(n)), budget);
+  return g;
 }
 
 function layout() {
   W = mainEl.clientWidth; H = mainEl.clientHeight;
   if (!W || !H) return;
-  const chat = $('#chat'), cams = $('#cams'), stage = $('#stage'), gChat = $('#gChat'), gCams = $('#gCams');
+  const gCamsChat = $('#gCamsChat'), chat = $('#chat'), cams = $('#cams'), stage = $('#stage'), gChat = $('#gChat'), gCams = $('#gCams');
   let contentW = W, contentH = H, chatRect = null;
   // Phones: a docked chat goes under the video (full width) instead of beside it. Local only, not shared.
   const phone = W < 640;
@@ -738,11 +734,13 @@ function layout() {
 
   const stripOff = hidden.cams || stripMin || !!grid;
   cams.hidden = gCams.hidden = stripOff;
+  gCamsChat.hidden = !(grid && grid.cells.length);
   let stageH = contentH;
   camsRect = null;
   if (grid) {
     camsRect = chatRect; // dropping a camera on the chat docks it there
     for (const c of grid.cells) { c.t.tile.classList.add('inchat'); place(c.t.tile, chatRect.x + c.x, chatRect.y + HEAD + c.y, c.w, c.h); }
+    if (grid.cells.length) place(gCamsChat, chatRect.x, chatRect.y + HEAD + grid.height - 2, chatRect.w, 8);
   } else if (!stripOff) {
     const ch = phone ? HEAD + 84 : clamp(L.cams.dh * H, HEAD + 50, H - 140);
     const y = contentH - ch;
@@ -797,6 +795,12 @@ $('#gChat').addEventListener('pointerdown', (e) => {
   const g = e.currentTarget, start = L.chat.dw;
   g.classList.add('drag');
   drag(g, e, (dx) => { L.chat.dw = clamp(start - dx / W, 0.1, 0.7); }, () => g.classList.remove('drag'));
+});
+// handle under the cameras inside the chat: how much of the chat they may take (15% to 75%)
+$('#gCamsChat').addEventListener('pointerdown', (e) => {
+  const g = e.currentTarget, start = L.cams.ch, room = $('#chat').offsetHeight - HEAD;
+  g.classList.add('drag');
+  drag(g, e, (dx, dy) => { L.cams.ch = clamp(start + dy / room, 0.15, 0.75); }, () => g.classList.remove('drag'));
 });
 $('#gCams').addEventListener('pointerdown', (e) => {
   const g = e.currentTarget, start = L.cams.dh;
@@ -991,7 +995,7 @@ function colorOf(id) {
   return u ? AV.body[cleanAvatar(u.avatar).body] : null;
 }
 function recolorNames() {
-  document.querySelectorAll('#msgs b[data-uid], #users .who[data-uid]').forEach((b) => { const c = colorOf(b.dataset.uid); if (c) b.style.setProperty('--uc', c); });
+  document.querySelectorAll('#msgs b[data-uid]').forEach((b) => { const c = colorOf(b.dataset.uid); if (c) b.style.setProperty('--uc', c); });
 }
 
 // ---------------- call (WebRTC mesh; server only relays signaling) ----------------

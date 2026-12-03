@@ -167,6 +167,7 @@
 
       <!-- camera strip (docked bottom). Tiles are positioned by app.js on top of it, or float anywhere. -->
       <div class="gutter" id="gCams" title="Drag to resize"></div>
+      <div class="gutter" id="gCamsChat" title="Drag to resize the cameras (up to 75% of the chat)" hidden></div>
       <section id="cams" class="win">
         <div class="winHead">
           <span class="wt" title="Drag a camera out to float it. Drop it here to dock it.">Call</span>
@@ -184,7 +185,6 @@
       <section id="chat" class="win">
         <div class="winHead">
           <span class="wt">Chat</span>
-          <span id="users"></span>
           <button id="compactBtn" class="icon" title="Compact: cameras inside the chat" aria-label="Compact"><svg class="i"><use href="#i-compact"/></svg></button>
           <button id="chatDock" class="icon" title="Detach / dock" aria-label="Detach / dock"><svg class="i"><use href="#i-float"/></svg></button>
           <button class="hideWin icon" data-win="chat" title="Hide" aria-label="Hide chat"><svg class="i"><use href="#i-minus"/></svg></button>

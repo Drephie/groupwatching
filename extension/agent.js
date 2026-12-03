@@ -95,7 +95,7 @@
     if (c.action === 'arm') return arm(true);
     if (c.action === 'disarm') return arm(false);
     if (!armed) return;
-    if (c.action === 'rain') return rain(String(c.text || '').slice(0, 40), String(c.color || '#ffc23d'));
+    if (c.action === 'rain') return rain(String(c.text || '').slice(0, 60), String(c.color || '#ffc23d'));
     const f = findVideo();
     if (!f) return;
     const v = f.v;
@@ -117,6 +117,20 @@
 
   // /makeitrain from the room: the words fall over this page (works in fullscreen too).
   // Web Animations only, no <style> tag, so sites with strict CSP still allow it.
+  // *bold* _italic_ #big# (same markers as the chat)
+  const FMT = /\*(?=\S)([^*\n]*?\S)\*|_(?=\S)([^_\n]*?\S)_|#(?=\S)([^#\n]*?\S)#/;
+  function fmt(t) {
+    const frag = document.createDocumentFragment();
+    for (let m; (m = FMT.exec(t)); ) {
+      if (m.index) frag.append(t.slice(0, m.index));
+      const el = document.createElement('span');
+      if (m[1] != null) el.style.fontWeight = '900'; else if (m[2] != null) el.style.fontStyle = 'italic'; else el.style.fontSize = '2em';
+      el.appendChild(fmt(m[1] ?? m[2] ?? m[3])); frag.appendChild(el);
+      t = t.slice(m.index + m[0].length);
+    }
+    if (t) frag.append(t);
+    return frag;
+  }
   function rain(text, color) {
     if (!text || !/^#[0-9a-f]{3,8}$/i.test(color)) return;
     const fs = document.fullscreenElement;
@@ -128,7 +142,7 @@
     let last = 0;
     for (let i = 0, n = text.length > 12 ? 24 : 36; i < n; i++) {
       const sp = document.createElement('span');
-      sp.textContent = text;
+      sp.appendChild(fmt(text));
       sp.style.cssText = `position:absolute;left:${rnd(-5, 95)}%;top:-12vh;white-space:nowrap;font:900 ${rnd(20, 56) | 0}px/1 system-ui,sans-serif;color:${color};text-shadow:0 2px 8px #000a`;
       box.appendChild(sp);
       const delay = rnd(0, 2200), dur = rnd(2400, 4200);
