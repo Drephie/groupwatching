@@ -125,7 +125,7 @@
           <button id="playBtn" class="pri" aria-label="Play / pause"><svg class="i"><use href="#i-play"/></svg></button>
           <span id="timeLabel">0:00 / 0:00</span>
           <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek" />
-          <div class="volBox"><svg class="i"><use href="#i-volume"/></svg><input id="vol" type="range" min="0" max="1" step="0.05" value="1" title="Volume" aria-label="Volume" /></div>
+          <div class="volBox"><svg class="i"><use href="#i-volume"/></svg><input id="vol" type="range" min="0" max="1" step="0.05" value="1" title="Video volume (only for you)" aria-label="Video volume (only for you)" /></div>
           <button id="ccBtn" class="icon" title="Subtitles" aria-label="Subtitles"><svg class="i"><use href="#i-cc"/></svg></button>
           <button data-show="chat" class="icon tog on" title="Show / hide chat" aria-label="Show / hide chat"><svg class="i"><use href="#i-chat"/></svg></button>
           <button data-show="cams" class="icon tog on" title="Show / hide cameras" aria-label="Show / hide cameras"><svg class="i"><use href="#i-video"/></svg></button>
@@ -142,6 +142,8 @@
           <button id="callBtn">Join call</button>
           <button id="micBtn" class="tog" hidden aria-pressed="false"><svg class="i"><use href="#i-mic"/></svg><span>Mic</span></button>
           <button id="camBtn" class="tog" hidden aria-pressed="false"><svg class="i"><use href="#i-video"/></svg><span>Camera</span></button>
+          <label id="micVolBox" class="hVol" hidden title="Your mic volume: how loud you sound to others"><span class="hl">My mic</span><input id="micVol" type="range" min="0" max="2" step="0.05" aria-label="Your mic volume" /><span id="micVolPct"></span></label>
+          <label id="callVolBox" class="hVol" hidden title="Call volume: how loud everyone sounds to you (only on this device)"><span class="hl">Call volume</span><input id="callVol" type="range" min="0" max="1" step="0.05" aria-label="Call volume (only for you)" /></label>
           <button class="hideWin icon" data-win="cams" title="Hide" aria-label="Hide call"><svg class="i"><use href="#i-minus"/></svg></button>
         </div>
       </section>

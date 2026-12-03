@@ -667,7 +667,7 @@ function hookTile(id, t) {
     L.tiles[id] = { x: (r.left - m.left) / W, y: (r.top - m.top) / H, w: Math.max(r.width, 200) / W };
   };
   t.tile.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('button') || e.target === rs) return;
+    if (e.button !== 0 || e.target.closest('button, input') || e.target === rs) return;
     let moved = false, x0, y0;
     drag(t.tile, e, (dx, dy) => {
       if (!moved) {
@@ -819,6 +819,37 @@ let inCall = false;
 const local = { audio: null, video: null };
 const localStream = new MediaStream();
 
+// ---------------- volumes (all saved on this device only) ----------------
+// Mic volume: my mic goes through a gain node before it's sent (0–200%).
+// Call volume + each person's volume: how loud others play here. Nobody else is affected.
+const store = (k, d) => { const v = parseFloat(localStorage.getItem(k)); return Number.isFinite(v) ? v : d; };
+let micGain = store('gwMicVol', 1), callVol = store('gwCallVol', 1);
+let peerVols = {}; try { peerVols = JSON.parse(localStorage.getItem('gwPeerVols')) || {}; } catch {}
+let audioCtx = null, micChain = null;
+const volKey = (id) => users.find((u) => u.id === id)?.name || id; // by name, so it survives reconnects
+function setPeerVol(id, v) { peerVols[volKey(id)] = v; localStorage.setItem('gwPeerVols', JSON.stringify(peerVols)); applyVolumes(); }
+function applyVolumes() {
+  for (const [id, t] of tiles) {
+    if (id === myId) continue;
+    const pv = peerVols[volKey(id)] ?? 1;
+    if (document.activeElement !== t.vol) { t.vol.value = pv; fillRange(t.vol); }
+    t.video.volume = Math.max(0, Math.min(1, callVol * pv));
+  }
+}
+// Wrap a raw mic track: raw -> gain -> new track (the one that gets sent).
+function gainTrack(raw) {
+  try {
+    audioCtx ||= new AudioContext();
+    audioCtx.resume().catch(() => {});
+    const src = audioCtx.createMediaStreamSource(new MediaStream([raw]));
+    const gain = audioCtx.createGain(); gain.gain.value = micGain;
+    const dest = audioCtx.createMediaStreamDestination();
+    src.connect(gain).connect(dest);
+    micChain = { src, gain };
+    return dest.stream.getAudioTracks()[0];
+  } catch { micChain = null; return raw; }
+}
+
 const ICON = {
   mic: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>',
   cam: '<svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/></svg>',
@@ -838,9 +869,18 @@ function ensureTile(id) {
   micOff.className = 'micOff';
   micOff.innerHTML = ICON.mic;
   micOff.title = 'Mic off';
-  tile.append(v, avatar, label, micOff);
+  // their volume, only on this device (hidden on my own tile)
+  const volBox = document.createElement('label');
+  volBox.className = 'tileVol';
+  volBox.innerHTML = '<svg class="i"><use href="#i-volume"/></svg>';
+  const vol = document.createElement('input');
+  vol.type = 'range'; vol.min = 0; vol.max = 1; vol.step = 0.05;
+  vol.title = 'Their volume (only for you)';
+  vol.oninput = () => { setPeerVol(id, +vol.value); fillRange(vol); };
+  volBox.append(vol);
+  tile.append(v, avatar, label, micOff, volBox);
   mainEl.appendChild(tile);
-  const t = { tile, video: v, avatar, avKey: '', label, micOff, ar: 4 / 3, vidAr: 0 };
+  const t = { tile, video: v, avatar, avKey: '', label, micOff, vol, ar: 4 / 3, vidAr: 0 };
   tiles.set(id, t);
   hookTile(id, t);
   return t;
@@ -895,6 +935,8 @@ function renderTiles() {
       t.ctl.hidden = !inCall;
     }
   }
+  $('#callVolBox').hidden = $('#micVolBox').hidden = !inCall;
+  applyVolumes();
   // Mic / Camera toggles in the call header (always visible while in the call)
   for (const [id, kind, name] of [['#micBtn', 'audio', 'Mic'], ['#camBtn', 'video', 'Camera']]) {
     const b = $(id), on = !!local[kind];
@@ -907,6 +949,16 @@ function renderTiles() {
   layout();
 }
 $('#micBtn').onclick = () => toggleDevice('audio');
+$('#micVol').value = micGain; fillRange($('#micVol'));
+$('#micVol').oninput = (e) => {
+  micGain = +e.target.value; fillRange(e.target);
+  if (micChain) micChain.gain.gain.value = micGain;
+  $('#micVolPct').textContent = Math.round(micGain * 100) + '%';
+  localStorage.setItem('gwMicVol', micGain);
+};
+$('#micVolPct').textContent = Math.round(micGain * 100) + '%';
+$('#callVol').value = callVol; fillRange($('#callVol'));
+$('#callVol').oninput = (e) => { callVol = +e.target.value; fillRange(e.target); localStorage.setItem('gwCallVol', callVol); applyVolumes(); };
 $('#camBtn').onclick = () => toggleDevice('video');
 
 const avState = () => ({ cam: !!local.video, mic: !!local.audio });
@@ -919,6 +971,7 @@ const pending = { audio: false, video: false };
 function stopDevice(kind) {
   for (const tr of opened[kind]) { tr.onended = null; tr.stop(); localStream.removeTrack(tr); }
   opened[kind].clear();
+  if (kind === 'audio' && micChain) { micChain.src.disconnect(); micChain.gain.disconnect(); micChain = null; }
   local[kind] = null;
 }
 
@@ -933,9 +986,11 @@ async function toggleDevice(kind) {
       s.getTracks().forEach((t) => opened[t.kind].add(t));
       const tr = s.getTracks().find((t) => t.kind === kind);
       if (!inCall || !tr) { s.getTracks().forEach((t) => { t.stop(); opened[t.kind].delete(t); }); return; }
-      local[kind] = tr;
-      localStream.addTrack(tr);
-      tr.onended = () => { if (local[kind] === tr) { stopDevice(kind); pushTracks(); } };
+      const out = kind === 'audio' ? gainTrack(tr) : tr;
+      if (out !== tr) opened.audio.add(out);
+      local[kind] = out;
+      localStream.addTrack(out);
+      tr.onended = () => { if (local[kind] === out) { stopDevice(kind); pushTracks(); } };
     } catch (e) {
       addMsg({ system: true, text: `Couldn't turn on the ${kind === 'audio' ? 'mic' : 'camera'}: ${e.name}` + (location.protocol === 'http:' && location.hostname !== 'localhost' ? ' (needs the https link)' : '') });
     } finally {

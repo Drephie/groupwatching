@@ -370,3 +370,17 @@ html.noMobile #noMobile { position: fixed; inset: 0; z-index: 1000; display: gri
 #noMobile p b { color: var(--text); }
 #noMobile code { margin-top: 8px; padding: 10px 12px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--border2);
   font: 13px var(--mono); color: var(--text); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+
+/* ---------- volume sliders (all local to this device) ---------- */
+.hVol { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; margin-left: 6px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hVol .hl { color: var(--muted); white-space: nowrap; }
+.hVol input { width: 84px; }
+#micVolPct { min-width: 34px; }
+/* each person's volume, on their tile (hover) */
+.tileVol { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 2px 10px;
+  border-radius: 999px; background: #000b; backdrop-filter: blur(6px); color: #fff; opacity: 0; pointer-events: none; transition: opacity 150ms var(--ease); }
+.tileVol svg.i { width: 14px; height: 14px; }
+.tileVol input { width: 72px; cursor: pointer; }
+.tile:not(.me).incall:hover .tileVol, .tileVol:focus-within { opacity: 1; pointer-events: auto; }
+.tile:not(.me).incall:hover .lbl { opacity: 0; }
+.tile.me .tileVol { display: none; }
