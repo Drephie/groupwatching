@@ -220,6 +220,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--ring);
 #emojiPop button { height: 34px; font-size: 20px; padding: 0; background: none; border: none; border-radius: var(--r-sm); }
 @media (hover: hover) and (pointer: fine) { #emojiPop button:hover { background: var(--btn-hover); transform: scale(1.1); } }
 #msgs .m .big { font-size: 28px; line-height: 1.2; }
+#msgs .styleHelp { display: grid; gap: 4px; padding: 8px 10px; margin: 6px 0; border-radius: var(--r); background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--muted); font-size: 12.5px; }
+#msgs .styleHelp code { font: 600 12px/1 ui-monospace, monospace; color: var(--text); }
+#msgs .styleHelp span { color: var(--text); }
 #msgs .m .x2 { font-size: 2em; line-height: 1.15; }
 #msgs .m strong { font-weight: 700; } /* message that's only emoji */
 

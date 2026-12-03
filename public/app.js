@@ -486,6 +486,7 @@ const CMDS = [
   ['/makeitrain', 'wow', 'makes your words rain on everyone\'s screen'],
   ['/whisper', 'name message', 'only that person sees it'],
   ['/savetimestamp', 'note', 'saves the video time with a link, and copies it'],
+  ['/style', '', 'shows the text styles (only you see it)'],
 ];
 // "/whisper Sam Smith hi" -> the longest name the text starts with
 function whisperTarget(rest) {
@@ -515,12 +516,27 @@ function cmdHint() {
   }
   for (const [c, arg, what] of list) {
     const row = document.createElement('div'); row.className = 'cmdRow';
-    const bb = document.createElement('b'); bb.textContent = c; row.append(bb, ` ${arg} · ${what}`);
+    const bb = document.createElement('b'); bb.textContent = c; row.append(bb, `${arg ? ' ' + arg : ''} · ${what}`);
     row.onclick = () => { $('#chatIn').value = c + ' '; $('#chatIn').focus(); cmdHint(); };
     h.appendChild(row);
   }
 }
-$('#chatIn').addEventListener('input', cmdHint);
+$('#chatIn').addEventListener('input', () => { tabCycle = null; cmdHint(); });
+// Tab completes a command: /s + Tab -> /style (shortest match first); Tab again cycles through the others.
+let tabCycle = null; // { matches, i }
+$('#chatIn').addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || e.shiftKey) return;
+  const inp = $('#chatIn'), v = inp.value;
+  if (!v.startsWith('/') || (v.includes(' ') && !tabCycle)) return;
+  if (!tabCycle) {
+    const matches = CMDS.map(([c]) => c).filter((c) => c.startsWith(v.toLowerCase())).sort((a, b) => a.length - b.length);
+    if (!matches.length) return;
+    tabCycle = { matches, i: 0 };
+  } else tabCycle.i = (tabCycle.i + 1) % tabCycle.matches.length;
+  e.preventDefault();
+  inp.value = tabCycle.matches[tabCycle.i] + ' ';
+  const keep = tabCycle; cmdHint(); tabCycle = keep;
+});
 // link to the stream at time t (YouTube links jump straight there)
 function stampUrl(t) {
   try {
@@ -533,6 +549,16 @@ function chatNote(text) { addMsg({ system: true, text }); }
 // returns true if the line was a command handled here
 function runCommand(v) {
   const word = v.split(' ')[0].toLowerCase(), rest = v.slice(word.length).trim();
+  if (word === '/style') {
+    const box = $('#msgs'), d = document.createElement('div');
+    d.className = 'm styleHelp';
+    for (const [code, label] of [['*bold*', 'bold'], ['_italic_', 'italic'], ['#big#', 'twice as big'], ['*_both_*', 'mix them']]) {
+      const row = document.createElement('div'), c = document.createElement('code'), out = document.createElement('span');
+      c.textContent = code; out.appendChild(formatText(code)); row.append(c, ' → ', out, ` (${label})`); d.appendChild(row);
+    }
+    box.appendChild(d); box.scrollTop = box.scrollHeight;
+    return true;
+  }
   if (word === '/whisper') {
     const u = whisperTarget(rest);
     if (!u) { chatNote('Whisper to who? Type /whisper and pick a name.'); return true; }
