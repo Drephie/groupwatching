@@ -48,7 +48,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.get('/room-info', (req, res) => {
   const slug = slugify(req.query.room);
   const meta = roomMeta.get(slug);
-  res.json({ slug, exists: !!meta, title: meta?.title || null, theme: meta?.theme || null, people: rooms.get(slug)?.users.size || 0,
+  const people = rooms.get(slug)?.users.size || 0;
+  // a room only "exists" while someone is in it; an empty one starts fresh (new look), keeping its old name as a suggestion
+  res.json({ slug, exists: people > 0, title: meta?.title || null, theme: people ? meta?.theme || null : null, people,
     names: [...(rooms.get(slug)?.users.values() || [])].slice(0, 4).map((u) => u.name) });
 });
 // WebRTC servers for the call. STUN finds each device's public address; TURN relays video when a direct path fails.
@@ -173,8 +175,8 @@ io.on('connection', (socket) => {
     if (moderation.isRoomClosed(slugify(rn) || 'lobby')) return cb?.({ error: 'closed' });
     roomName = slugify(rn) || 'lobby';
     room = getRoom(roomName);
-    // first one in (ever) names the room and picks its theme
-    if (!roomMeta.has(roomName)) roomMeta.set(roomName, { title: cleanTitle(title) || roomName, theme: cleanTheme(theme) || 'strike' });
+    // first one into an empty room names it and picks its theme (a reconnect sends no title, so it keeps the room as it was)
+    if (!roomMeta.has(roomName) || (room.users.size === 0 && title)) roomMeta.set(roomName, { title: cleanTitle(title) || roomName, theme: cleanTheme(theme) || 'strike' });
     // Everyone gets their own color, unless they picked their lil guy themselves (then it's kept as is).
     avatar = cleanAvatar(avatar);
     if (!custom) {
