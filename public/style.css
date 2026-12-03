@@ -90,9 +90,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--ring);
 #joinLead { margin: 0; font-size: 14px; color: var(--muted); }
 #joinTitle { margin: 0; font: 400 40px/1.05 var(--display); letter-spacing: -.01em; overflow-wrap: break-word; text-wrap: balance; }
 /* three lil guys peeking over the card's top edge (behind it) */
-.joinGuys { position: absolute; z-index: -1; right: 28px; bottom: calc(100% - 22px); display: flex; align-items: flex-end; gap: 2px; pointer-events: none; }
-.joinGuys svg { width: 58px; height: auto; display: block; }
-.joinGuys svg:nth-child(2) { width: 66px; transform: translateY(-6px); }
+.joinGuys { position: absolute; z-index: -1; right: 28px; bottom: calc(100% - 4px); display: flex; align-items: flex-end; gap: 2px; pointer-events: none; }
+.joinGuys svg { width: 64px; height: auto; display: block; }
+.joinGuys svg:nth-child(2) { width: 72px; transform: translateY(-6px); }
 @media (prefers-reduced-motion: no-preference) {
   .joinGuys svg { animation: peek 600ms cubic-bezier(.2, .9, .3, 1.2) both; }
   .joinGuys svg:nth-child(2) { animation-delay: 90ms; } .joinGuys svg:nth-child(3) { animation-delay: 180ms; }

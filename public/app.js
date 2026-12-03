@@ -1381,7 +1381,7 @@ $('#settings').addEventListener('click', (e) => {
   draftAvatar[k] = (draftAvatar[k] + +btn.dataset.step + n) % n; renderSettings();
 });
 // three lil guys peeking over the join card
-$('#joinGuys').innerHTML = [{ body: 2, acc: 0, eyes: 1, mouth: 1 }, { body: 0, acc: 0, eyes: 0, mouth: 0 }, { body: 5, acc: 0, eyes: 3, mouth: 4 }]
+$('#joinGuys').innerHTML = [{ body: 2, acc: 2, eyes: 1, mouth: 1 }, { body: 0, acc: 0, eyes: 0, mouth: 0 }, { body: 5, acc: 0, eyes: 3, mouth: 4 }]
   .map((a) => avatarSvg({ bg: 0, ...a }, 'peek')).join('');
 $('#avRandom').onclick = () => { draftAvatar = randomAvatar(); renderSettings(); };
 $('#avSave').onclick = () => {
