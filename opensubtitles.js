@@ -77,8 +77,8 @@ async function search(q, lang) {
     const { status, data } = await call('/subtitles?' + qs);
     if (status === 429) return { error: 'OpenSubtitles is busy. Try again in a few seconds' };
     if (status !== 200) return { error: `OpenSubtitles search failed (${status})` };
-    // people-made subtitles first, then the most downloaded
-    const results = (data.data || []).map(mapResult).filter(Boolean).sort((x, y) => x.ai - y.ai || y.downloads - x.downloads).slice(0, 30);
+    // keep OpenSubtitles' own order (best match first); only machine-translated ones move to the end
+    const results = (data.data || []).map(mapResult).filter(Boolean).sort((x, y) => x.ai - y.ai).slice(0, 30);
     searchCache.set(cacheKey, { at: Date.now(), results });
     if (searchCache.size > 200) searchCache.delete(searchCache.keys().next().value);
     return { results, quota };
