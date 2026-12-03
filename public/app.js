@@ -776,7 +776,9 @@ function avatarSvg(a) {
     crown: `<path d="M35 26l3-14 7 8 5-11 5 11 7-8 3 14z" fill="#ffd60a" stroke="#c9a000" stroke-width="1"/>`,
     glasses: `<circle cx="43" cy="40" r="6.5" stroke="${ink}" stroke-width="2" fill="#fff3"/><circle cx="57" cy="40" r="6.5" stroke="${ink}" stroke-width="2" fill="#fff3"/><path d="M49.5 40h1" stroke="${ink}" stroke-width="2"/>`,
   }[AV.acc[a.acc]];
-  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><rect x="-50" y="-50" width="200" height="200" fill="${AV.bg[a.bg]}"/>` +
+  // Whole figure always visible (hats included), centered, standing on the bottom edge.
+  // The background rect is huge and overflow is visible, so it fills any tile shape around the figure.
+  return `<svg viewBox="-10 -12 120 112" preserveAspectRatio="xMidYMax meet" style="overflow:visible" xmlns="http://www.w3.org/2000/svg"><rect x="-2000" y="-2000" width="4100" height="4100" fill="${AV.bg[a.bg]}"/>` +
     `<path d="M18 100c0-22 14-34 32-34s32 12 32 34z" fill="${body}"/><circle cx="50" cy="40" r="20" fill="${body}"/>` +
     `${eyes}${acc}</svg>`;
 }
