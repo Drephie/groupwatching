@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "one\",system-ui,sans-serif",
+        "createdAt": "2026-12-03T17:20:21.664Z",
+        "reason": "agent: terms.html h1 uses Bowlby One (declared in DESIGN.md) with a system fallback; the detector misparses the font stack"
+      }
+    ]
+  }
+}
