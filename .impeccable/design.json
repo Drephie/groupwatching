@@ -1,0 +1,844 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T17:16:44+00:00",
+  "title": "Design System: groupwatching",
+  "extensions": {
+    "colorMeta": {
+      "lane-navy": {
+        "role": "neutral",
+        "displayName": "Lane Navy",
+        "canonical": "#0b1222",
+        "tonalRamp": [
+          "oklch(15% 0.009 265)",
+          "oklch(26% 0.015 265)",
+          "oklch(38% 0.022 265)",
+          "oklch(49% 0.028 265)",
+          "oklch(61% 0.034 265)",
+          "oklch(72% 0.028 265)",
+          "oklch(84% 0.021 265)",
+          "oklch(95% 0.014 265)"
+        ]
+      },
+      "monitor-panel": {
+        "role": "neutral",
+        "displayName": "Monitor Panel",
+        "canonical": "#111a2e",
+        "tonalRamp": [
+          "oklch(15% 0.010 265)",
+          "oklch(26% 0.018 265)",
+          "oklch(38% 0.026 265)",
+          "oklch(49% 0.034 265)",
+          "oklch(61% 0.041 265)",
+          "oklch(72% 0.033 265)",
+          "oklch(84% 0.025 265)",
+          "oklch(95% 0.017 265)"
+        ]
+      },
+      "monitor-panel-raised": {
+        "role": "neutral",
+        "displayName": "Monitor Panel Raised",
+        "canonical": "#152039",
+        "tonalRamp": [
+          "oklch(15% 0.013 265)",
+          "oklch(26% 0.022 265)",
+          "oklch(38% 0.032 265)",
+          "oklch(49% 0.041 265)",
+          "oklch(61% 0.050 265)",
+          "oklch(72% 0.040 265)",
+          "oklch(84% 0.031 265)",
+          "oklch(95% 0.021 265)"
+        ]
+      },
+      "header-band": {
+        "role": "neutral",
+        "displayName": "Header Band",
+        "canonical": "#0e1628",
+        "tonalRamp": [
+          "oklch(15% 0.010 265)",
+          "oklch(26% 0.017 265)",
+          "oklch(38% 0.024 265)",
+          "oklch(49% 0.031 265)",
+          "oklch(61% 0.038 265)",
+          "oklch(72% 0.030 265)",
+          "oklch(84% 0.023 265)",
+          "oklch(95% 0.016 265)"
+        ]
+      },
+      "window-head": {
+        "role": "neutral",
+        "displayName": "Window Head",
+        "canonical": "#131d33",
+        "tonalRamp": [
+          "oklch(15% 0.011 265)",
+          "oklch(26% 0.020 265)",
+          "oklch(38% 0.028 265)",
+          "oklch(49% 0.037 265)",
+          "oklch(61% 0.045 265)",
+          "oklch(72% 0.036 265)",
+          "oklch(84% 0.027 265)",
+          "oklch(95% 0.019 265)"
+        ]
+      },
+      "input-well": {
+        "role": "neutral",
+        "displayName": "Input Well",
+        "canonical": "#17223b",
+        "tonalRamp": [
+          "oklch(15% 0.012 265)",
+          "oklch(26% 0.022 265)",
+          "oklch(38% 0.032 265)",
+          "oklch(49% 0.041 265)",
+          "oklch(61% 0.049 265)",
+          "oklch(72% 0.040 265)",
+          "oklch(84% 0.030 265)",
+          "oklch(95% 0.021 265)"
+        ]
+      },
+      "rule-line": {
+        "role": "neutral",
+        "displayName": "Rule Line",
+        "canonical": "#1f2c48",
+        "tonalRamp": [
+          "oklch(15% 0.014 264)",
+          "oklch(26% 0.024 264)",
+          "oklch(38% 0.034 264)",
+          "oklch(49% 0.045 264)",
+          "oklch(61% 0.054 264)",
+          "oklch(72% 0.043 264)",
+          "oklch(84% 0.033 264)",
+          "oklch(95% 0.023 264)"
+        ]
+      },
+      "rule-line-strong": {
+        "role": "neutral",
+        "displayName": "Rule Line Strong",
+        "canonical": "#2c3d61",
+        "tonalRamp": [
+          "oklch(15% 0.017 264)",
+          "oklch(26% 0.029 264)",
+          "oklch(38% 0.042 264)",
+          "oklch(49% 0.055 264)",
+          "oklch(61% 0.066 264)",
+          "oklch(72% 0.053 264)",
+          "oklch(84% 0.040 264)",
+          "oklch(95% 0.028 264)"
+        ]
+      },
+      "tonal-button": {
+        "role": "neutral",
+        "displayName": "Tonal Button",
+        "canonical": "#1a2540",
+        "tonalRamp": [
+          "oklch(15% 0.013 266)",
+          "oklch(26% 0.023 266)",
+          "oklch(38% 0.033 266)",
+          "oklch(49% 0.043 266)",
+          "oklch(61% 0.052 266)",
+          "oklch(72% 0.042 266)",
+          "oklch(84% 0.032 266)",
+          "oklch(95% 0.022 266)"
+        ]
+      },
+      "tonal-button-hover": {
+        "role": "neutral",
+        "displayName": "Tonal Button Hover",
+        "canonical": "#233154",
+        "tonalRamp": [
+          "oklch(15% 0.016 266)",
+          "oklch(26% 0.029 266)",
+          "oklch(38% 0.041 266)",
+          "oklch(49% 0.054 266)",
+          "oklch(61% 0.065 266)",
+          "oklch(72% 0.052 266)",
+          "oklch(84% 0.040 266)",
+          "oklch(95% 0.027 266)"
+        ]
+      },
+      "chalk-text": {
+        "role": "neutral",
+        "displayName": "Chalk Text",
+        "canonical": "#eef2fb",
+        "tonalRamp": [
+          "oklch(15% 0.003 267)",
+          "oklch(26% 0.006 267)",
+          "oklch(38% 0.008 267)",
+          "oklch(49% 0.011 267)",
+          "oklch(61% 0.013 267)",
+          "oklch(72% 0.010 267)",
+          "oklch(84% 0.008 267)",
+          "oklch(95% 0.005 267)"
+        ]
+      },
+      "muted-slate": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#95a2c0",
+        "tonalRamp": [
+          "oklch(15% 0.012 267)",
+          "oklch(26% 0.020 267)",
+          "oklch(38% 0.029 267)",
+          "oklch(49% 0.038 267)",
+          "oklch(61% 0.046 267)",
+          "oklch(72% 0.037 267)",
+          "oklch(84% 0.028 267)",
+          "oklch(95% 0.019 267)"
+        ]
+      },
+      "amber-led": {
+        "role": "primary",
+        "displayName": "Amber LED",
+        "canonical": "#ffc23d",
+        "tonalRamp": [
+          "oklch(15% 0.039 82)",
+          "oklch(26% 0.069 82)",
+          "oklch(38% 0.099 82)",
+          "oklch(49% 0.128 82)",
+          "oklch(61% 0.154 82)",
+          "oklch(72% 0.125 82)",
+          "oklch(84% 0.095 82)",
+          "oklch(95% 0.065 82)"
+        ],
+        "note": "Strike --accent. Per theme: Cosmic #ff4fb0, Arcade #ff8a3d, Diner #ff4d6d, Maple #c8102e."
+      },
+      "amber-led-soft": {
+        "role": "primary",
+        "displayName": "Soft Amber",
+        "canonical": "#ffd36b",
+        "tonalRamp": [
+          "oklch(15% 0.033 87)",
+          "oklch(26% 0.058 87)",
+          "oklch(38% 0.083 87)",
+          "oklch(49% 0.108 87)",
+          "oklch(61% 0.130 87)",
+          "oklch(72% 0.105 87)",
+          "oklch(84% 0.080 87)",
+          "oklch(95% 0.055 87)"
+        ],
+        "note": "Strike --accent2. Per theme: Cosmic #5ef0ff, Arcade #ffb36b, Diner #7cf5cf, Maple #a50d26."
+      },
+      "on-amber": {
+        "role": "neutral",
+        "displayName": "On Amber",
+        "canonical": "#2a1a00",
+        "tonalRamp": [
+          "oklch(15% 0.012 78)",
+          "oklch(26% 0.021 78)",
+          "oklch(38% 0.031 78)",
+          "oklch(49% 0.040 78)",
+          "oklch(61% 0.048 78)",
+          "oklch(72% 0.039 78)",
+          "oklch(84% 0.029 78)",
+          "oklch(95% 0.020 78)"
+        ]
+      },
+      "stage-black": {
+        "role": "neutral",
+        "displayName": "Stage Black",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(26% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(49% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "plate-ink": {
+        "role": "neutral",
+        "displayName": "Plate Ink",
+        "canonical": "#14101c",
+        "tonalRamp": [
+          "oklch(15% 0.006 299)",
+          "oklch(26% 0.011 299)",
+          "oklch(38% 0.016 299)",
+          "oklch(49% 0.020 299)",
+          "oklch(61% 0.024 299)",
+          "oklch(72% 0.020 299)",
+          "oklch(84% 0.015 299)",
+          "oklch(95% 0.010 299)"
+        ]
+      },
+      "pin-ink": {
+        "role": "neutral",
+        "displayName": "Pin Ink",
+        "canonical": "#16121f",
+        "tonalRamp": [
+          "oklch(15% 0.007 298)",
+          "oklch(26% 0.012 298)",
+          "oklch(38% 0.017 298)",
+          "oklch(49% 0.022 298)",
+          "oklch(61% 0.026 298)",
+          "oklch(72% 0.021 298)",
+          "oklch(84% 0.016 298)",
+          "oklch(95% 0.011 298)"
+        ]
+      },
+      "pin-paper": {
+        "role": "neutral",
+        "displayName": "Pin Paper",
+        "canonical": "#f7f3ea",
+        "tonalRamp": [
+          "oklch(15% 0.003 87)",
+          "oklch(26% 0.006 87)",
+          "oklch(38% 0.008 87)",
+          "oklch(49% 0.010 87)",
+          "oklch(61% 0.013 87)",
+          "oklch(72% 0.010 87)",
+          "oklch(84% 0.008 87)",
+          "oklch(95% 0.005 87)"
+        ]
+      },
+      "signal-red": {
+        "role": "neutral",
+        "displayName": "Signal Red",
+        "canonical": "#e5484d",
+        "tonalRamp": [
+          "oklch(15% 0.048 23)",
+          "oklch(26% 0.085 23)",
+          "oklch(38% 0.122 23)",
+          "oklch(49% 0.159 23)",
+          "oklch(61% 0.191 23)",
+          "oklch(72% 0.154 23)",
+          "oklch(84% 0.117 23)",
+          "oklch(95% 0.081 23)"
+        ]
+      },
+      "ball-red": {
+        "role": "secondary",
+        "displayName": "Ball Red",
+        "canonical": "#ff4d5e",
+        "tonalRamp": [
+          "oklch(15% 0.053 20)",
+          "oklch(26% 0.094 20)",
+          "oklch(38% 0.134 20)",
+          "oklch(49% 0.175 20)",
+          "oklch(61% 0.211 20)",
+          "oklch(72% 0.170 20)",
+          "oklch(84% 0.129 20)",
+          "oklch(95% 0.089 20)"
+        ],
+        "note": "Person colour (AV.body in public/app.js), exposed as --uc."
+      },
+      "ball-orange": {
+        "role": "secondary",
+        "displayName": "Ball Orange",
+        "canonical": "#ff8a2b",
+        "tonalRamp": [
+          "oklch(15% 0.043 54)",
+          "oklch(26% 0.076 54)",
+          "oklch(38% 0.109 54)",
+          "oklch(49% 0.142 54)",
+          "oklch(61% 0.171 54)",
+          "oklch(72% 0.138 54)",
+          "oklch(84% 0.105 54)",
+          "oklch(95% 0.072 54)"
+        ],
+        "note": "Person colour (AV.body in public/app.js), exposed as --uc."
+      },
+      "ball-yellow": {
+        "role": "secondary",
+        "displayName": "Ball Yellow",
+        "canonical": "#ffc53d",
+        "tonalRamp": [
+          "oklch(15% 0.039 84)",
+          "oklch(26% 0.069 84)",
+          "oklch(38% 0.099 84)",
+          "oklch(49% 0.129 84)",
+          "oklch(61% 0.155 84)",
+          "oklch(72% 0.125 84)",
+          "oklch(84% 0.095 84)",
+          "oklch(95% 0.066 84)"
+        ],
+        "note": "Person colour (AV.body in public/app.js), exposed as --uc."
+      },
+      "ball-lime": {
+        "role": "secondary",
+        "displayName": "Ball Lime",
+        "canonical": "#9be35a",
+        "tonalRamp": [
+          "oklch(15% 0.046 133)",
+          "oklch(26% 0.081 133)",
+          "oklch(38% 0.116 133)",
+          "oklch(49% 0.151 133)",
+          "oklch(61% 0.182 133)",
+          "oklch(72% 0.147 133)",
+          "oklch(84% 0.112 133)",
+          "oklch(95% 0.077 133)"
+        ],
+        "note": "Person colour (AV.body in public/app.js), exposed as --uc."
+      },
+      "ball-mint": {
+        "role": "secondary",
+        "displayName": "Ball Mint",
+        "canonical": "#3fe0b0",
+        "tonalRamp": [
+          "oklch(15% 0.037 168)",
+          "oklch(26% 0.065 168)",
+          "oklch(38% 0.093 168)",
+          "oklch(49% 0.122 168)",
+          "oklch(61% 0.146 168)",
+          "oklch(72% 0.118 168)",
+          "oklch(84% 0.090 168)",
+          "oklch(95% 0.062 168)"
+        ],
+        "note": "Person colour (AV.body in public/app.js), exposed as --uc."
+      },
+      "ball-sky": {
+        "role": "secondary",
+        "displayName": "Ball Sky",
+        "canonical": "#35c8ff",
+        "tonalRamp": [
+          "oklch(15% 0.035 229)",
+          "oklch(26% 0.062 229)",
+          "oklch(38% 0.089 229)",
+          "oklch(49% 0.116 229)",
+          "oklch(61% 0.139 229)",
+          "oklch(72% 0.112 229)",
+          "oklch(84% 0.086 229)",
+          "oklch(95% 0.059 229)"
+        ],
+        "note": "Person colour (AV.body in public/app.js), exposed as --uc."
+      },
+      "ball-blue": {
+        "role": "secondary",
+        "displayName": "Ball Blue",
+        "canonical": "#4f7bff",
+        "tonalRamp": [
+          "oklch(15% 0.051 267)",
+          "oklch(26% 0.089 267)",
+          "oklch(38% 0.128 267)",
+          "oklch(49% 0.166 267)",
+          "oklch(61% 0.200 267)",
+          "oklch(72% 0.161 267)",
+          "oklch(84% 0.123 267)",
+          "oklch(95% 0.084 267)"
+        ],
+        "note": "Person colour (AV.body in public/app.js), exposed as --uc."
+      },
+      "ball-violet": {
+        "role": "secondary",
+        "displayName": "Ball Violet",
+        "canonical": "#a07bff",
+        "tonalRamp": [
+          "oklch(15% 0.047 294)",
+          "oklch(26% 0.083 294)",
+          "oklch(38% 0.119 294)",
+          "oklch(49% 0.155 294)",
+          "oklch(61% 0.186 294)",
+          "oklch(72% 0.150 294)",
+          "oklch(84% 0.115 294)",
+          "oklch(95% 0.079 294)"
+        ],
+        "note": "Person colour (AV.body in public/app.js), exposed as --uc."
+      },
+      "ball-pink": {
+        "role": "secondary",
+        "displayName": "Ball Pink",
+        "canonical": "#ff5cc8",
+        "tonalRamp": [
+          "oklch(15% 0.056 344)",
+          "oklch(26% 0.099 344)",
+          "oklch(38% 0.142 344)",
+          "oklch(49% 0.185 344)",
+          "oklch(61% 0.223 344)",
+          "oklch(72% 0.180 344)",
+          "oklch(84% 0.137 344)",
+          "oklch(95% 0.094 344)"
+        ],
+        "note": "Person colour (AV.body in public/app.js), exposed as --uc."
+      },
+      "ball-coral": {
+        "role": "secondary",
+        "displayName": "Ball Coral",
+        "canonical": "#ff8f7a",
+        "tonalRamp": [
+          "oklch(15% 0.035 32)",
+          "oklch(26% 0.062 32)",
+          "oklch(38% 0.088 32)",
+          "oklch(49% 0.115 32)",
+          "oklch(61% 0.138 32)",
+          "oklch(72% 0.111 32)",
+          "oklch(84% 0.085 32)",
+          "oklch(95% 0.058 32)"
+        ],
+        "note": "Person colour (AV.body in public/app.js), exposed as --uc."
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Bowlby One, join card title only."
+      },
+      "headline": {
+        "displayName": "Signage Headline",
+        "purpose": "Bowlby One 28-36px: empty stage, drop target, unsupported page; rain 20-56px."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Room name in the top bar, system UI bold."
+      },
+      "title-sm": {
+        "displayName": "Dialog Title",
+        "purpose": "Small dialog headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Interface default."
+      },
+      "body-chat": {
+        "displayName": "Chat",
+        "purpose": "Chat messages."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Window titles, part headings, form labels, muted."
+      },
+      "label-button": {
+        "displayName": "Button",
+        "purpose": "Button text; 12px inside window heads."
+      },
+      "plate": {
+        "displayName": "Plate",
+        "purpose": "Name plates, uppercase, plate ink on person colour."
+      },
+      "numeric": {
+        "displayName": "Numeric",
+        "purpose": "Time, offsets, percentages; tabular figures."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Links and codes shown verbatim."
+      }
+    },
+    "themes": {
+      "selector": "[data-theme] on <html>; default strike",
+      "roles": [
+        "--bg",
+        "--panel",
+        "--panel2",
+        "--head",
+        "--head2",
+        "--input",
+        "--border",
+        "--border2",
+        "--btn",
+        "--btn-hover",
+        "--text",
+        "--muted",
+        "--accent",
+        "--accent2",
+        "--on-accent"
+      ],
+      "strike": {
+        "--bg": "#0b1222",
+        "--panel": "#111a2e",
+        "--panel2": "#152039",
+        "--head": "#0e1628",
+        "--head2": "#131d33",
+        "--input": "#17223b",
+        "--border": "#1f2c48",
+        "--border2": "#2c3d61",
+        "--btn": "#1a2540",
+        "--btn-hover": "#233154",
+        "--text": "#eef2fb",
+        "--muted": "#95a2c0",
+        "--accent": "#ffc23d",
+        "--accent2": "#ffd36b",
+        "--on-accent": "#2a1a00"
+      },
+      "cosmic": {
+        "--bg": "#0e0a1c",
+        "--panel": "#160f2c",
+        "--panel2": "#1b1336",
+        "--head": "#120c24",
+        "--head2": "#181030",
+        "--input": "#1d1538",
+        "--border": "#2a1f4d",
+        "--border2": "#3b2c6b",
+        "--btn": "#211843",
+        "--btn-hover": "#2c2058",
+        "--text": "#f2edff",
+        "--muted": "#a79bd0",
+        "--accent": "#ff4fb0",
+        "--accent2": "#5ef0ff",
+        "--on-accent": "#2b0019"
+      },
+      "arcade": {
+        "--bg": "#06201f",
+        "--panel": "#0a2a29",
+        "--panel2": "#0d3231",
+        "--head": "#082524",
+        "--head2": "#0c2d2c",
+        "--input": "#0f3534",
+        "--border": "#154443",
+        "--border2": "#1f5a58",
+        "--btn": "#11393a",
+        "--btn-hover": "#18494a",
+        "--text": "#e8fbf7",
+        "--muted": "#8cbcb4",
+        "--accent": "#ff8a3d",
+        "--accent2": "#ffb36b",
+        "--on-accent": "#2b1000"
+      },
+      "diner": {
+        "--bg": "#1a0a0e",
+        "--panel": "#241015",
+        "--panel2": "#2b131a",
+        "--head": "#1f0c11",
+        "--head2": "#271117",
+        "--input": "#2f141c",
+        "--border": "#3d1a24",
+        "--border2": "#572533",
+        "--btn": "#33161f",
+        "--btn-hover": "#431d29",
+        "--text": "#fdeef0",
+        "--muted": "#c99ca5",
+        "--accent": "#ff4d6d",
+        "--accent2": "#7cf5cf",
+        "--on-accent": "#2b0008"
+      },
+      "maple": {
+        "--bg": "#ecd6ae",
+        "--panel": "#f7ead0",
+        "--panel2": "#f1dfbd",
+        "--head": "#e4c99b",
+        "--head2": "#e9d2a8",
+        "--input": "#fbf3e2",
+        "--border": "#d8bb8a",
+        "--border2": "#b8935c",
+        "--btn": "#e2c696",
+        "--btn-hover": "#d9b981",
+        "--text": "#2a1a0c",
+        "--muted": "#5e4329",
+        "--accent": "#c8102e",
+        "--accent2": "#a50d26",
+        "--on-accent": "#ffffff"
+      }
+    },
+    "shadows": [
+      {
+        "name": "dialog",
+        "value": "0 30px 80px -20px #000c",
+        "purpose": "Settings, agreement and report dialogs; backdrop #0009 + blur(3px)."
+      },
+      {
+        "name": "floating",
+        "value": "0 20px 50px -10px #000c",
+        "purpose": "Floating chat, subtitles popover."
+      },
+      {
+        "name": "popover",
+        "value": "0 16px 40px -8px #000b",
+        "purpose": "Emoji picker; floating tiles use #000d."
+      },
+      {
+        "name": "join-card",
+        "value": "0 24px 60px -20px #0008",
+        "purpose": "Join card over the faint accent glow."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px var(--bg), 0 0 0 4px var(--accent)",
+        "purpose": "Keyboard focus on buttons, selects, checkboxes, slider thumbs."
+      },
+      {
+        "name": "ball-shading",
+        "value": "inset -3px -3px 0 #0002",
+        "purpose": "Bowling-ball swatches only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.2, .8, .2, 1)",
+        "purpose": "All UI state transitions."
+      },
+      {
+        "name": "state",
+        "value": "150ms",
+        "purpose": "Background, border, colour, opacity changes."
+      },
+      {
+        "name": "lift",
+        "value": "translateY(-1px) over 120ms",
+        "purpose": "Button hover, fine pointers only."
+      },
+      {
+        "name": "press",
+        "value": "translateY(1px) scale(.985) over 90ms",
+        "purpose": "Button active."
+      },
+      {
+        "name": "tile",
+        "value": "180ms",
+        "purpose": "Tile shadow and opacity."
+      },
+      {
+        "name": "theme",
+        "value": ".3s",
+        "purpose": "Page background and text colour when the room theme changes."
+      },
+      {
+        "name": "level-bars",
+        "value": "0.7s alternate infinite, scaleY .35 to 1",
+        "purpose": "Talking plate; disabled under reduced motion."
+      },
+      {
+        "name": "rainfall",
+        "value": "2.4-4.2s cubic-bezier(.4, .05, .7, 1)",
+        "purpose": "/makeitrain drops; reduced motion fades in place over 2.4s."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "settings-stack",
+        "value": "640px"
+      },
+      {
+        "name": "bar-wrap",
+        "value": "760px"
+      },
+      {
+        "name": "bar-icons",
+        "value": "1000px"
+      },
+      {
+        "name": "touch",
+        "value": "(pointer: coarse)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Tonal Button",
+      "kind": "button",
+      "refersTo": "button-tonal",
+      "description": "Default button for every secondary action.",
+      "html": "<button class=\"ds-btn\">Invite</button>",
+      "css": ":host{--bg:#0b1222;--panel:#111a2e;--panel2:#152039;--head:#0e1628;--head2:#131d33;--input:#17223b;--border:#1f2c48;--border2:#2c3d61;--btn:#1a2540;--btn-hover:#233154;--text:#eef2fb;--muted:#95a2c0;--accent:#ffc23d;--accent2:#ffd36b;--on-accent:#2a1a00;--ui:-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)} .ds-btn{font:500 13px/1 var(--ui);height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border-radius:8px;cursor:pointer;transition:background 150ms var(--ease),transform 120ms var(--ease);background:var(--btn);color:var(--text);border:1px solid var(--border)} .ds-btn:hover{background:var(--btn-hover);transform:translateY(-1px)} .ds-btn:active{transform:translateY(1px) scale(.985)} .ds-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one accent action in a group: Load, Join room, Save.",
+      "html": "<button class=\"ds-btn-pri\">Join room</button>",
+      "css": ":host{--bg:#0b1222;--panel:#111a2e;--panel2:#152039;--head:#0e1628;--head2:#131d33;--input:#17223b;--border:#1f2c48;--border2:#2c3d61;--btn:#1a2540;--btn-hover:#233154;--text:#eef2fb;--muted:#95a2c0;--accent:#ffc23d;--accent2:#ffd36b;--on-accent:#2a1a00;--ui:-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)} .ds-btn-pri{font:500 13px/1 var(--ui);height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border-radius:8px;cursor:pointer;transition:background 150ms var(--ease),transform 120ms var(--ease);background:var(--accent);color:var(--on-accent);border:1px solid transparent} .ds-btn-pri:hover{background:color-mix(in srgb,var(--accent) 86%,var(--text));transform:translateY(-1px)} .ds-btn-pri:active{transform:translateY(1px) scale(.985)} .ds-btn-pri:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}"
+    },
+    {
+      "name": "Toggle Button",
+      "kind": "button",
+      "refersTo": "button-tonal",
+      "description": "Chat / Call / Mic / Camera: tinted when on, quiet when off.",
+      "html": "<button class=\"ds-tog on\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z\"/></svg>Chat</button> <button class=\"ds-tog\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"6\" width=\"13\" height=\"12\" rx=\"2.5\"/><path d=\"m15.5 10.5 6-3.5v10l-6-3.5\"/></svg>Call</button>",
+      "css": ":host{--bg:#0b1222;--panel:#111a2e;--panel2:#152039;--head:#0e1628;--head2:#131d33;--input:#17223b;--border:#1f2c48;--border2:#2c3d61;--btn:#1a2540;--btn-hover:#233154;--text:#eef2fb;--muted:#95a2c0;--accent:#ffc23d;--accent2:#ffd36b;--on-accent:#2a1a00;--ui:-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)} .ds-tog{font:500 13px/1 var(--ui);height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border-radius:8px;cursor:pointer;transition:background 150ms var(--ease),transform 120ms var(--ease);background:transparent;color:var(--muted);border:1px solid var(--border)} .ds-tog.on{background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:color-mix(in srgb,var(--accent) 40%,transparent);color:var(--accent2)} .ds-tog:hover{transform:translateY(-1px)} .ds-tog:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}"
+    },
+    {
+      "name": "Link Loader Well",
+      "kind": "input",
+      "refersTo": "input-well",
+      "description": "Concentric well: 10px radius, 3px padding, borderless field and a 7px primary button inside.",
+      "html": "<div class=\"ds-well\"><input class=\"ds-well-in\" placeholder=\"Paste a link: YouTube, .mp4, .m3u8, Netflix…\"><button class=\"ds-well-btn\">Load</button></div>",
+      "css": ":host{--bg:#0b1222;--panel:#111a2e;--panel2:#152039;--head:#0e1628;--head2:#131d33;--input:#17223b;--border:#1f2c48;--border2:#2c3d61;--btn:#1a2540;--btn-hover:#233154;--text:#eef2fb;--muted:#95a2c0;--accent:#ffc23d;--accent2:#ffd36b;--on-accent:#2a1a00;--ui:-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)} .ds-well{display:flex;align-items:center;gap:4px;padding:3px;width:420px;background:var(--input);border:1px solid var(--border2);border-radius:10px;transition:border-color 150ms var(--ease)} .ds-well:focus-within{border-color:var(--accent)} .ds-well-in{flex:1;height:30px;border:none;background:none;color:var(--text);font:14px var(--ui);padding:0 8px;outline:none} .ds-well-in::placeholder{color:var(--muted)} .ds-well-btn{height:30px;padding:0 12px;border:none;border-radius:7px;background:var(--accent);color:var(--on-accent);font:500 13px/1 var(--ui);cursor:pointer}"
+    },
+    {
+      "name": "Window Head",
+      "kind": "nav",
+      "refersTo": "window-head",
+      "description": "36px head band for chat and the call strip.",
+      "html": "<div class=\"ds-wh\"><span class=\"ds-wt\">Chat</span><span class=\"ds-who\" style=\"--uc:#ff4d5e\">Sam</span><span class=\"ds-who\" style=\"--uc:#35c8ff\">Ari</span><button class=\"ds-wi\" aria-label=\"Hide\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M5 12h14\"/></svg></button></div>",
+      "css": ":host{--bg:#0b1222;--panel:#111a2e;--panel2:#152039;--head:#0e1628;--head2:#131d33;--input:#17223b;--border:#1f2c48;--border2:#2c3d61;--btn:#1a2540;--btn-hover:#233154;--text:#eef2fb;--muted:#95a2c0;--accent:#ffc23d;--accent2:#ffd36b;--on-accent:#2a1a00;--ui:-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)} .ds-wh{display:flex;align-items:center;gap:4px;height:36px;width:340px;padding:0 4px 0 12px;background:var(--head2);border-bottom:1px solid var(--border);font-family:var(--ui)} .ds-wt{font-size:12.5px;font-weight:600;color:var(--muted);margin-right:4px} .ds-who{font-size:12px;color:var(--muted);margin-right:6px} .ds-who::before{content:'';display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:2px;background:var(--uc)} .ds-wi{margin-left:auto;width:28px;height:28px;display:grid;place-items:center;border:none;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer} .ds-wi:hover{background:var(--btn);color:var(--text)}"
+    },
+    {
+      "name": "Call Tile with Name Plate",
+      "kind": "custom",
+      "refersTo": "name-plate",
+      "description": "Signature score-monitor row: person-colour outline and full-width plate; lit with level bars while talking.",
+      "html": "<div class=\"ds-tile talking\" style=\"--uc:#9be35a\"><div class=\"ds-lbl\"><span>Sam</span><span class=\"ds-eq\"><i></i><i></i><i></i></span></div></div> <div class=\"ds-tile\" style=\"--uc:#a07bff\"><div class=\"ds-lbl\"><span>Ari</span></div></div>",
+      "css": ":host{--bg:#0b1222;--panel:#111a2e;--panel2:#152039;--head:#0e1628;--head2:#131d33;--input:#17223b;--border:#1f2c48;--border2:#2c3d61;--btn:#1a2540;--btn-hover:#233154;--text:#eef2fb;--muted:#95a2c0;--accent:#ffc23d;--accent2:#ffd36b;--on-accent:#2a1a00;--ui:-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)} .ds-tile{position:relative;display:inline-block;width:160px;height:110px;margin-right:8px;background:#000;border:2px solid var(--uc);border-radius:10px;overflow:hidden} .ds-tile.talking{border-width:3px} .ds-lbl{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;height:22px;padding:0 8px;background:var(--uc);color:#14101c;font:700 11px/1 var(--ui);letter-spacing:.06em;text-transform:uppercase} .ds-tile.talking .ds-lbl{filter:brightness(1.12) saturate(1.15)} .ds-eq{display:flex;margin-left:auto;gap:2px;align-items:flex-end;height:10px} .ds-eq i{width:3px;border-radius:1px;background:currentColor;animation:ds-eq .7s cubic-bezier(.2,.8,.2,1) infinite alternate} .ds-eq i:nth-child(1){height:50%} .ds-eq i:nth-child(2){height:100%;animation-delay:-.35s} .ds-eq i:nth-child(3){height:70%;animation-delay:-.2s} @keyframes ds-eq{from{transform:scaleY(.35)}to{transform:scaleY(1)}} @media (prefers-reduced-motion:reduce){.ds-eq i{animation:none}}"
+    },
+    {
+      "name": "Ball Swatches",
+      "kind": "chip",
+      "refersTo": "button-icon",
+      "description": "Person-colour picker: bowling balls with three finger holes and ball shading; selected gets an offset accent outline.",
+      "html": "<div class=\"ds-balls\"><button class=\"ds-ball\" style=\"background:#ff4d5e\" aria-label=\"colour\"></button><button class=\"ds-ball\" style=\"background:#ff8a2b\" aria-label=\"colour\"></button><button class=\"ds-ball sel\" style=\"background:#ffc53d\" aria-label=\"colour\"></button><button class=\"ds-ball\" style=\"background:#9be35a\" aria-label=\"colour\"></button><button class=\"ds-ball\" style=\"background:#3fe0b0\" aria-label=\"colour\"></button><button class=\"ds-ball\" style=\"background:#35c8ff\" aria-label=\"colour\"></button><button class=\"ds-ball\" style=\"background:#4f7bff\" aria-label=\"colour\"></button><button class=\"ds-ball\" style=\"background:#a07bff\" aria-label=\"colour\"></button><button class=\"ds-ball\" style=\"background:#ff5cc8\" aria-label=\"colour\"></button><button class=\"ds-ball\" style=\"background:#ff8f7a\" aria-label=\"colour\"></button></div>",
+      "css": ":host{--bg:#0b1222;--panel:#111a2e;--panel2:#152039;--head:#0e1628;--head2:#131d33;--input:#17223b;--border:#1f2c48;--border2:#2c3d61;--btn:#1a2540;--btn-hover:#233154;--text:#eef2fb;--muted:#95a2c0;--accent:#ffc23d;--accent2:#ffd36b;--on-accent:#2a1a00;--ui:-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)} .ds-balls{display:flex;flex-wrap:wrap;gap:8px} .ds-ball{position:relative;width:28px;height:28px;padding:0;border:none;border-radius:50%;box-shadow:inset -3px -3px 0 #0002;cursor:pointer;transition:transform 150ms var(--ease)} .ds-ball::after{content:'';position:absolute;left:9px;top:7px;width:4px;height:4px;border-radius:50%;background:#0006;box-shadow:6px -1px 0 #0006,3px 5px 0 #0006} .ds-ball:hover:not(.sel){transform:translateY(-2px)} .ds-ball.sel{outline:2px solid var(--accent);outline-offset:2px}"
+    },
+    {
+      "name": "Signage Title",
+      "kind": "custom",
+      "refersTo": "display",
+      "description": "Bowlby One on a big read-once title (join card, empty stage, drop target).",
+      "html": "<div class=\"ds-sign\"><p>Watch together</p><h1>groupwatching</h1></div>",
+      "css": "@font-face{font-family:'Bowlby One';src:url('/fonts/bowlby-one-400-latin.woff2') format('woff2')} :host{--bg:#0b1222;--panel:#111a2e;--panel2:#152039;--head:#0e1628;--head2:#131d33;--input:#17223b;--border:#1f2c48;--border2:#2c3d61;--btn:#1a2540;--btn-hover:#233154;--text:#eef2fb;--muted:#95a2c0;--accent:#ffc23d;--accent2:#ffd36b;--on-accent:#2a1a00;--ui:-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)} .ds-sign{padding:24px;background:var(--panel);border:1px solid var(--border);border-radius:16px;width:360px} .ds-sign p{margin:0 0 6px;font:14px var(--ui);color:var(--muted)} .ds-sign h1{margin:0;font:400 44px/1.02 'Bowlby One',var(--ui);letter-spacing:-.01em;color:var(--text)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Lane-Night Score Monitor",
+    "overview": "The room is the overhead monitor at a bowling alley on a Friday night, and your friends are the bowlers on it. Each person owns one saturated bowling-ball colour, and that colour carries them everywhere: their name in chat, the outline of their call tile, the full-width name plate along the bottom of the tile, and the body of their lil guy, a bowling-pin character with pin stripes. When someone talks, their plate lights up and shows level bars, the way a lane's row lights on the score screen when it is their frame. The grey call app with one accent colour is the thing this refuses.\n\nEverything you operate stays plain. The interface is the device's own system font, ordinary tonal buttons and quiet icon buttons on a dark, tinted lane-night ground. The world enters only through four channels: the room theme palette, Bowlby One on a handful of big signage titles, the person colours, and the plates. The video stage is always true black and nothing decorative sits on or around it while it plays.\n\nDensity is that of a working tool: 32px controls, 36px window heads, a 56px top bar, a 4px-based rhythm. Personality is earned by the people in the room, not by ornament around the controls.",
+    "keyCharacteristics": [
+      "Five per-room themes (Strike default, Cosmic, Arcade, Diner, Maple) swapped by one `data-theme` attribute; every surface reads CSS variables.",
+      "Ten bowling-ball person colours, one per person, unique in the room; one colour, four places.",
+      "Bowlby One for signage only; system UI for everything interactive; tabular figures for time and percentages.",
+      "Score-monitor name plates: solid person colour, dark ink, uppercase tracked caps, lit with level bars while talking.",
+      "A true-black video stage that ignores the theme."
+    ],
+    "rules": [
+      {
+        "name": "The One Colour, Four Places Rule",
+        "body": "A person's ball colour is their name in chat, their tile outline, their plate and their lil guy's body. Never introduce a fifth meaning for it, and never give a person a second colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The People Are Loud, Controls Are Not Rule",
+        "body": "Ball colours belong to people only. Controls use the theme's tonal roles and the single accent.",
+        "section": "colors"
+      },
+      {
+        "name": "The Maple Exception Rule",
+        "body": "Maple is the one light theme. Anything that puts accent or person colour as text on a light ground darkens it there: tinted toggles use #7a0a1c, chat names mix the person colour 50% toward black.",
+        "section": "colors"
+      },
+      {
+        "name": "The Signage Only Rule",
+        "body": "Bowlby One appears only on big, read-once titles (join, empty stage, drop target, unsupported page, rain). Never on buttons, labels, inputs, chat or the top bar room name.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Clock Rule",
+        "body": "Any number that changes while you watch (time, offsets, percentages) uses tabular figures so it does not jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Until Floated Rule",
+        "body": "A docked surface has no shadow. It gets one when it floats or overlays.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Ball Shading Rule",
+        "body": "The hard inset corner shade belongs to bowling-ball swatches (and the ball in theme previews). It is a depiction of a ball, not a general depth device; no other component uses a hard offset shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** read every colour from the theme roles (`var(--accent)`, `var(--panel)`...) so all five themes work; check new UI in Maple, the one light theme.",
+      "**Do** give anything that represents a person their `--uc` colour, and nothing else.",
+      "**Do** put name plates in plate ink on the solid person colour, 11px bold uppercase with 0.06em tracking.",
+      "**Do** keep the video stage and tile backing true black in every theme.",
+      "**Do** use the shared button motion (1px up on hover, 1px down and 0.985 on press, 150ms `cubic-bezier(.2,.8,.2,1)`), and gate hover effects behind `(hover: hover) and (pointer: fine)`.",
+      "**Do** honour `prefers-reduced-motion` for anything that loops or travels (level bars, rain)."
+    ],
+    "donts": [
+      "**Don't** use Bowlby One on controls, labels, chat or anything you operate.",
+      "**Don't** use ball colours for buttons, links or status; they are people.",
+      "**Don't** costume the controls: no bowling icons, lane stripes or pin shapes outside the lil guy and ball swatches. The world gets palette, signage type, density and the plates.",
+      "**Don't** put shadows on docked surfaces, or hard offset shadows anywhere except ball swatches.",
+      "**Don't** place decoration on or around the playing video.",
+      "**Don't** hard-code a theme hex in a component; add or reuse a role."
+    ]
+  }
+}

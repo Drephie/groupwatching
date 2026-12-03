@@ -348,7 +348,7 @@ $('#urlIn').onkeydown = (e) => { if (e.key === 'Enter') doLoad(); };
 
 document.addEventListener('keydown', (e) => {
   // typing somewhere (inputs, the report box) or inside an open dialog: keys belong to that, not the player
-  if (e.target.closest('input, textarea, select, [contenteditable], dialog')) return;
+  if (e.target.closest('input, textarea, select, [contenteditable], dialog, #sudoku')) return;
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   if (e.key === 'f') toggleFs();
 });
@@ -960,10 +960,14 @@ function ensureTile(id) {
   vol.type = 'range'; vol.min = 0; vol.max = 1; vol.step = 0.05;
   vol.title = 'Their volume (only for you)';
   vol.oninput = () => { setPeerVol(id, +vol.value); fillRange(vol); };
-  volBox.append(vol);
+  const mute = document.createElement('button');
+  mute.type = 'button'; mute.className = 'muteBtn'; mute.textContent = 'Mute'; mute.hidden = true;
+  mute.title = 'Mute them for everyone. Only they can turn their mic back on.';
+  mute.onclick = (e) => { e.stopPropagation(); socket.emit('mute-user', id); };
+  volBox.append(vol, mute);
   tile.append(v, avatar, label, micOff, volBox);
   mainEl.appendChild(tile);
-  const t = { tile, video: v, avatar, avKey: '', label, micOff, vol, ar: 4 / 3, vidAr: 0 };
+  const t = { tile, video: v, avatar, avKey: '', label, micOff, vol, mute, ar: 4 / 3, vidAr: 0 };
   tiles.set(id, t);
   hookTile(id, t);
   return t;
@@ -1000,6 +1004,7 @@ function renderTiles() {
     t.tile.classList.toggle('novid', !camOn);
     updateAr(t);
     t.micOff.hidden = !u.inCall || (me ? !!local.audio : u.mic);
+    if (!me) t.mute.hidden = !(inCall && u.inCall && u.mic);
     t.label.firstChild.textContent = (me ? 'You' : u.name) + (u.inCall ? '' : ' · not in call');
     const av = JSON.stringify(me ? myAvatar : cleanAvatar(u.avatar));
     if (t.avKey !== av) { t.avKey = av; t.avatar.innerHTML = avatarSvg(JSON.parse(av)); }
@@ -1269,7 +1274,8 @@ function applyMeta(m) {
   if (!m) return;
   roomMeta = m;
   $('#siteTitle').textContent = m.title;
-  document.title = m.title + ' · groupwatching';
+  document.body.classList.toggle('noBrand', !!m.hideBrand);
+  document.title = m.title + (m.hideBrand ? '' : ' · groupwatching');
   applyTheme(m.theme);
 }
 socket.on('meta', applyMeta);
@@ -1307,9 +1313,10 @@ $('#settingsBtn').addEventListener('click', () => {
   $('#roomTitleIn').value = roomMeta.title;
   setTheme = roomMeta.theme;
   themePicker($('#setThemes'), setTheme, (id) => { setTheme = id; });
+  $('#hideBrandChk').checked = !!roomMeta.hideBrand;
 });
 $('#roomSave').onclick = () => {
-  socket.emit('meta', { title: $('#roomTitleIn').value.trim(), theme: setTheme });
+  socket.emit('meta', { title: $('#roomTitleIn').value.trim(), theme: setTheme, hideBrand: $('#hideBrandChk').checked });
   $('#settings').close();
 };
 
@@ -1361,6 +1368,7 @@ $('#joinForm').onsubmit = async (e) => {
       applyMeta(meta);
       myId = id; if (lay) L = cleanLayout(lay); applyState(state, true); layout();
       joinCall(); // always in the call, camera + mic off
+      sdkFetch();
       if (perm === 'unavailable') addMsg({ system: true, text: 'Camera/mic need the https link on this device. You can still watch and chat.' });
       else if (perm !== 'granted' && perm !== 'mic-only') addMsg({ system: true, text: 'Camera/mic access was blocked. Allow it in the browser’s site settings to use them.' });
       else if (perm === 'mic-only') addMsg({ system: true, text: 'No camera found; mic only.' });
@@ -1380,17 +1388,26 @@ socket.on('connect', () => {
     myId = id; if (lay) L = cleanLayout(lay); applyState(state, true); layout();
     if (inCall) leaveCall();
     joinCall(); // back in the call after a reconnect (devices off)
+    sdkFetch();
   });
 });
 
+let invT = null;
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#invitePop, #copyLink')) $('#invitePop').hidden = true; });
 $('#copyLink').onclick = async () => {
-  let link = location.href;
+  let link = `${location.origin}/?room=${encodeURIComponent(roomSlug)}`;
   if (['localhost', '127.0.0.1'].includes(location.hostname)) {
     const lan = await fetch('/lan').then((r) => r.json()).catch(() => ({}));
     if (lan.ip) link = `https://${lan.ip}:${lan.httpsPort}/${location.search}`;
   }
-  const ok = await navigator.clipboard?.writeText(link).then(() => true, () => false);
-  setStatus('Invite link: ' + link);
+  const text = `${roomMeta.hideBrand ? 'Come watch with us' : 'Come watch with us on groupwatching'}: “${roomMeta.title}”\n${link}`;
+  const ok = await navigator.clipboard?.writeText(text).then(() => true, () => false);
+  // show what was copied and how the link will look in a chat app
+  $('#invImg').src = `/og/${encodeURIComponent(roomSlug)}.png?v=${encodeURIComponent(roomMeta.theme + (roomMeta.hideBrand ? 'h' : '') + roomMeta.title)}`;
+  $('#invText').textContent = text;
+  $('#invitePop .invNote').textContent = ok ? 'Copied. Paste it in your group chat.' : 'Copy this and send it to your friends.';
+  $('#invitePop').hidden = false;
+  clearTimeout(invT); invT = setTimeout(() => { $('#invitePop').hidden = true; }, 6000);
   const lbl = $('#copyLink .lblTxt');
   lbl.textContent = ok ? 'Copied' : 'Invite';
   $('#copyLink').classList.toggle('done', !!ok);
@@ -1505,3 +1522,90 @@ window.addEventListener('drop', (e) => {
   e.preventDefault(); dragDepth = 0; $('#dropZone').hidden = true;
   if (!$('#app').hidden) loadSubFile(e.dataTransfer.files[0]);
 });
+
+
+// ======================================================================
+// Settings extras: click outside closes a dialog (nothing is saved); mirror my camera (this device only)
+// ======================================================================
+for (const d of document.querySelectorAll('dialog')) {
+  d.addEventListener('pointerdown', (e) => {
+    if (e.target !== d) return; // only the backdrop (the dialog element itself, outside its box)
+    const r = d.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+  });
+}
+const setMirror = (on) => { document.body.classList.toggle('mirror', on); $('#mirrorChk').checked = on; };
+setMirror(localStorage.getItem('gwMirror') !== '0');
+$('#mirrorChk').onchange = (e) => { localStorage.setItem('gwMirror', e.target.checked ? '1' : '0'); setMirror(e.target.checked); };
+
+// Someone muted me: mic goes off. Only I can turn it back on.
+socket.on('force-mute', () => { if (local.audio) { stopDevice('audio'); pushTracks(); } });
+
+// ======================================================================
+// Sudoku on the empty screen: one shared grid per room (the server keeps it and checks the answer)
+// ======================================================================
+const SDK = { givens: '', cells: {}, solved: false, sel: -1, others: new Map() };
+const sdkGrid = $('#sdkGrid');
+for (let i = 0; i < 81; i++) {
+  const c = document.createElement('div');
+  c.className = 'c'; c.dataset.i = i; c.setAttribute('role', 'gridcell');
+  sdkGrid.appendChild(c);
+}
+const pad = $('#sdkPad');
+for (let n = 1; n <= 9; n++) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.n = n; pad.appendChild(b); }
+{ const b = document.createElement('button'); b.type = 'button'; b.className = 'erase'; b.textContent = 'Erase'; b.dataset.n = 0; pad.appendChild(b); }
+
+function sdkFetch() { socket.emit('sdk-get', (st) => { if (st) { Object.assign(SDK, st); sdkRender(); } }); }
+const valAt = (i) => (SDK.givens[i] !== '0' ? +SDK.givens[i] : SDK.cells[i]?.v || 0);
+const peers3 = (i, j) => { const r = (x) => (x / 9) | 0, c = (x) => x % 9, b = (x) => 3 * ((r(x) / 3) | 0) + ((c(x) / 3) | 0); return r(i) === r(j) || c(i) === c(j) || b(i) === b(j); };
+function sdkRender() {
+  $('#sudoku').hidden = !SDK.givens;
+  if (!SDK.givens) return;
+  const vals = [...Array(81).keys()].map(valAt);
+  const selV = SDK.sel >= 0 ? vals[SDK.sel] : 0;
+  const themAt = new Map(); for (const [uid, i] of SDK.others) if (i >= 0 && users.some((u) => u.id === uid)) themAt.set(i, colorOf(uid));
+  sdkGrid.classList.toggle('solved', SDK.solved);
+  sdkGrid.querySelectorAll('.c').forEach((c, i) => {
+    const v = vals[i], given = SDK.givens[i] !== '0';
+    c.textContent = v || '';
+    c.classList.toggle('given', given);
+    const own = SDK.cells[i];
+    if (own && !given) c.style.setProperty('--uc', colorOf(own.uid) || 'var(--text)'); else c.style.removeProperty('--uc');
+    const bad = !!v && vals.some((w, j) => j !== i && w === v && peers3(i, j));
+    c.classList.toggle('bad', bad && !given);
+    c.classList.toggle('sel', i === SDK.sel);
+    c.classList.toggle('zone', SDK.sel >= 0 && i !== SDK.sel && peers3(i, SDK.sel));
+    c.classList.toggle('same', !!selV && v === selV && i !== SDK.sel);
+    const them = themAt.get(i);
+    c.classList.toggle('them', !!them); if (them) c.style.setProperty('--them', them);
+    c.setAttribute('aria-label', `Row ${((i / 9) | 0) + 1}, column ${(i % 9) + 1}: ${v || 'empty'}${given ? ' (given)' : ''}`);
+  });
+  const filled = vals.filter(Boolean).length;
+  $('#sdkInfo').textContent = SDK.solved ? 'Solved together! Start another one?' : `Medium · ${81 - filled} left · everyone plays the same grid`;
+}
+function sdkSelect(i) { SDK.sel = i; socket.emit('sdk-sel', i); sdkRender(); }
+function sdkPut(n) {
+  const i = SDK.sel;
+  if (i < 0 || SDK.solved || SDK.givens[i] !== '0') return;
+  if (n) SDK.cells[i] = { v: n, uid: myId }; else delete SDK.cells[i];
+  socket.emit('sdk-set', { i, v: n });
+  sdkRender();
+}
+sdkGrid.addEventListener('pointerdown', (e) => { const c = e.target.closest('.c'); if (!c) return; sdkSelect(+c.dataset.i); sdkGrid.focus(); });
+pad.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { sdkPut(+b.dataset.n); sdkGrid.focus(); } });
+sdkGrid.addEventListener('keydown', (e) => {
+  if (/^[1-9]$/.test(e.key)) { sdkPut(+e.key); e.preventDefault(); return; }
+  if (['Backspace', 'Delete', '0'].includes(e.key)) { sdkPut(0); e.preventDefault(); return; }
+  const mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (mv) { e.preventDefault(); const i = SDK.sel < 0 ? 40 : SDK.sel; const n = i + mv; if (n >= 0 && n < 81 && !(Math.abs(mv) === 1 && ((n / 9) | 0) !== ((i / 9) | 0))) sdkSelect(n); }
+});
+sdkGrid.addEventListener('blur', () => { socket.emit('sdk-sel', -1); });
+$('#sdkNew').onclick = () => {
+  const progress = Object.keys(SDK.cells).length;
+  if (progress && !SDK.solved && !confirm('Start a new puzzle for everyone? This one is lost.')) return;
+  socket.emit('sdk-new');
+};
+socket.on('sdk', (st) => { Object.assign(SDK, st, { sel: -1 }); sdkRender(); });
+socket.on('sdk-cell', ({ i, v, uid }) => { if (v) SDK.cells[i] = { v, uid }; else delete SDK.cells[i]; sdkRender(); });
+socket.on('sdk-sel', ({ uid, i }) => { SDK.others.set(uid, i); sdkRender(); });
+socket.on('sdk-solved', () => { SDK.solved = true; sdkRender(); });

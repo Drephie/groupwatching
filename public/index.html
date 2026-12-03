@@ -103,7 +103,17 @@
         <div id="playerBox">
           <video id="video" playsinline preload="auto"></video>
           <div id="ytHolder"><div id="yt"></div></div>
-          <div id="empty"><b>Nothing playing yet</b><span>Paste a link above. Everyone in the room sees it at the same moment.</span></div>
+          <div id="empty">
+            <div class="emptyHead"><b>Nothing playing yet</b><span>Paste a link above. Meanwhile, solve this one together.</span></div>
+            <div id="sudoku" hidden>
+              <div class="sdkGrid" id="sdkGrid" tabindex="0" role="grid" aria-label="Shared sudoku: pick a cell, then type a number"></div>
+              <div class="sdkSide">
+                <div class="sdkPad" id="sdkPad"></div>
+                <button type="button" id="sdkNew">New puzzle</button>
+                <p class="sdkInfo" id="sdkInfo">Medium · everyone plays the same grid</p>
+              </div>
+            </div>
+          </div>
           <div id="extPanel" hidden><div class="msg"></div><div class="btns"><button id="extFocus" class="pri">Go to video tab</button><button id="extReopen">Re-open tab</button></div></div>
           <div id="subs" aria-live="off"></div>
           <div id="overlayStatus"></div>
@@ -166,12 +176,19 @@
 
   </div>
 
+  <!-- shown after "Invite": what was copied, and how the link will look when pasted -->
+  <div id="invitePop" hidden role="status">
+    <img id="invImg" alt="" width="300" height="158" />
+    <p id="invText"></p>
+    <p class="invNote">Copied. Paste it in your group chat.</p>
+  </div>
+
   <div id="dropZone" hidden><div><svg class="i"><use href="#i-cc"/></svg><b>Drop subtitles</b><span>.srt or .vtt, shown to everyone in the room</span></div></div>
 
   <!-- settings: your lil guy (shown when your camera is off) + room (name and look, for everyone) -->
   <dialog id="settings" aria-label="Settings">
     <div class="setTabs" role="tablist">
-      <button type="button" role="tab" id="tabGuy" aria-controls="paneGuy" aria-selected="true">Your lil guy</button>
+      <button type="button" role="tab" id="tabGuy" aria-controls="paneGuy" aria-selected="true">You</button>
       <button type="button" role="tab" id="tabRoom" aria-controls="paneRoom" aria-selected="false">Room</button>
       <button type="button" class="icon setClose" id="setClose" aria-label="Close settings"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
@@ -180,6 +197,7 @@
         <div class="guyStage">
           <div class="guyCard"><div id="avPreview"></div><div class="plate" id="avPlate"></div></div>
           <button type="button" id="avRandom"><svg class="i"><use href="#i-dice"/></svg>Surprise me</button>
+          <label class="chk"><input type="checkbox" id="mirrorChk" /> Mirror my camera <span class="chkNote">only how you see yourself</span></label>
         </div>
         <div class="guyParts">
           <div class="part"><h2 id="hBody">Colour</h2><div class="sws balls" id="av_body" role="radiogroup" aria-labelledby="hBody"></div></div>
@@ -195,6 +213,7 @@
       <p class="note">These change the room for everyone in it.</p>
       <label class="roomRow">Room name <input id="roomTitleIn" maxlength="48" /></label>
       <div class="roomRow">Look<div id="setThemes" class="themePick"></div></div>
+      <label class="chk"><input type="checkbox" id="hideBrandChk" /> Hide the groupwatching name <span class="chkNote">in the top bar, the tab title and invites</span></label>
     </section>
     <div class="setFoot" id="footRoom" hidden><p class="note"></p><button type="button" id="roomCancel">Cancel</button><button type="button" id="roomSave" class="pri">Save room</button></div>
     <p class="legal"><a href="/terms.html" target="_blank">Terms</a> · <a href="#" class="reportLink">Report this room</a> · <a class="contactLink" href="mailto:hello@groupwatching.xyz">Contact</a></p>

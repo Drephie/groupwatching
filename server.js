@@ -1,9 +1,12 @@
 // groupwatching — watch-party server: rooms, synced playback, buffer-hold, chat, WebRTC signaling.
 const path = require('path');
+const fs = require('fs');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 const moderation = require('./moderation');
+const { newPuzzle } = require('./sudoku');
+const { ogImage } = require('./og');
 
 const PORT = process.env.PORT || 2828;
 const app = express();
@@ -14,6 +17,29 @@ app.use((req, res, next) => {
   const ip = (req.socket.remoteAddress || '').replace('::ffff:', '');
   if (req.path === '/' && !['127.0.0.1', '::1'].includes(ip)) console.log(new Date().toLocaleTimeString(), 'page opened from', ip, req.secure ? '(https)' : '(http)');
   next();
+});
+// The page, with link-preview tags for invites: /?room=x shows that room's name and a picture of its theme.
+const INDEX = path.join(__dirname, 'public', 'index.html');
+const escHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+app.get(['/', '/index.html'], (req, res, next) => {
+  fs.readFile(INDEX, 'utf8', (err, html) => {
+    if (err) return next();
+    const slug = slugify(req.query.room);
+    const meta = slug && roomMeta.get(slug);
+    const base = `${req.protocol}://${req.get('host')}`;
+    const site = meta?.hideBrand ? '' : ' · groupwatching';
+    const title = meta ? meta.title + site : 'groupwatching';
+    const desc = meta ? 'Come watch together. Open the link to join the room.' : 'Watch together: synced playback, chat and video call in one room.';
+    const img = meta ? `${base}/og/${slug}.png?v=${encodeURIComponent(meta.theme + (meta.hideBrand ? 'h' : '') + meta.title.length)}` : `${base}/og/_.png`;
+    const tags = `<meta property="og:type" content="website" />\n  <meta property="og:title" content="${escHtml(title)}" />\n  <meta property="og:description" content="${escHtml(desc)}" />\n  ` +
+      `<meta property="og:image" content="${escHtml(img)}" />\n  <meta property="og:image:width" content="1200" />\n  <meta property="og:image:height" content="630" />\n  <meta name="twitter:card" content="summary_large_image" />\n  `;
+    res.type('html').send(html.replace('<meta name="groupwatching"', tags + '<meta name="groupwatching"'));
+  });
+});
+app.get('/og/:file', (req, res) => {
+  const slug = slugify(String(req.params.file).replace(/\.png$/, ''));
+  const meta = roomMeta.get(slug) || { title: 'Watch together', theme: 'strike' };
+  try { res.type('png').set('Cache-Control', 'public, max-age=300').send(ogImage(meta)); } catch (e) { console.warn('og', e.message); res.status(500).end(); }
 });
 app.use(express.static(path.join(__dirname, 'public')));
 // LAN address, so "Invite" on localhost can hand out a link other devices can open.
@@ -260,12 +286,49 @@ io.on('connection', (socket) => {
     socket.to(roomName).emit('layout', l);
   });
 
+  // Anyone in the call can mute someone else. Only that person can turn their mic back on; cameras are never controlled by others.
+  socket.on('mute-user', (id) => {
+    if (!room || typeof id !== 'string' || id === socket.id) return;
+    const u = room.users.get(id);
+    if (!u || !u.mic) return;
+    io.to(id).emit('force-mute', { by: me() });
+    io.to(roomName).emit('chat', { system: true, text: `${me()} muted ${u.name}`, ts: Date.now() });
+  });
+
+  // Sudoku on the empty screen: one shared puzzle per room. Anyone can fill or clear a cell (not the given numbers).
+  const sdkState = () => {
+    room.sdk ||= { ...newPuzzle(), cells: {}, solved: false };
+    const { givens, cells, solved } = room.sdk;
+    return { givens, cells, solved };
+  };
+  socket.on('sdk-get', (cb) => { if (room) cb?.(sdkState()); });
+  socket.on('sdk-set', ({ i, v } = {}) => {
+    if (!room || !Number.isInteger(i) || i < 0 || i > 80 || !Number.isInteger(v) || v < 0 || v > 9) return;
+    const s = room.sdk; if (!s || s.solved || s.givens[i] !== '0') return;
+    if (v) s.cells[i] = { v, uid: socket.id }; else delete s.cells[i];
+    io.to(roomName).emit('sdk-cell', { i, v, uid: socket.id });
+    const full = [...s.givens].every((g, k) => g !== '0' || s.cells[k]);
+    if (full && [...s.solution].every((n, k) => s.givens[k] !== '0' || +n === s.cells[k].v)) {
+      s.solved = true;
+      io.to(roomName).emit('sdk-solved');
+      io.to(roomName).emit('chat', { system: true, text: 'Sudoku solved together!', ts: Date.now() });
+    }
+  });
+  socket.on('sdk-sel', (i) => { if (room && Number.isInteger(i) && i >= -1 && i <= 80) socket.to(roomName).emit('sdk-sel', { uid: socket.id, i }); });
+  socket.on('sdk-new', () => {
+    if (!room) return;
+    room.sdk = { ...newPuzzle(), cells: {}, solved: false };
+    io.to(roomName).emit('sdk', sdkState());
+    io.to(roomName).emit('chat', { system: true, text: `${me()} started a new sudoku`, ts: Date.now() });
+  });
+
   // Rename the room / change its theme: applies to everyone in it.
   socket.on('meta', (m = {}) => {
     if (!room) return;
     const cur = roomMeta.get(roomName);
-    const next = { title: cleanTitle(m.title) || cur.title, theme: cleanTheme(m.theme) || cur.theme };
+    const next = { title: cleanTitle(m.title) || cur.title, theme: cleanTheme(m.theme) || cur.theme, hideBrand: typeof m.hideBrand === 'boolean' ? m.hideBrand : !!cur.hideBrand };
     const changes = [];
+    if (next.hideBrand !== !!cur.hideBrand) changes.push(next.hideBrand ? 'hid the groupwatching name' : 'showed the groupwatching name');
     if (next.title !== cur.title) changes.push(`renamed the room to “${next.title}”`);
     if (next.theme !== cur.theme) changes.push(`changed the theme to ${next.theme}`);
     if (!changes.length) return;
@@ -314,7 +377,6 @@ server.listen(PORT, () => console.log(`groupwatching running on http://localhost
 
 // HTTPS on a second port so phones / other computers on the Wi-Fi can use camera + mic
 // (browsers only allow them on https or localhost). Self-signed cert from ./certs.
-const fs = require('fs');
 const HTTPS_PORT = process.env.HTTPS_PORT || 2843;
 const certDir = path.join(__dirname, 'certs');
 if (fs.existsSync(path.join(certDir, 'key.pem'))) {
