@@ -1539,7 +1539,8 @@ $('#joinForm').onsubmit = async (e) => {
   socket.connect();
   socket.once('connect', async () => {
     await syncClock();
-    socket.emit('join', { room, name, avatar: myAvatar, custom: avatarCustom, title, theme: joinTheme }, ({ id, state, layout: lay, avatar: given, meta, error }) => {
+    socket.emit('join', { room, name, avatar: myAvatar, custom: avatarCustom, title, theme: joinTheme }, ({ id, state, layout: lay, avatar: given, meta, error, subSearch }) => {
+      $('#osBox').hidden = !subSearch;
       if (error === 'closed') { alert('This room was closed for breaking the groupwatching terms.'); location.href = '/'; return; }
       if (given) myAvatar = cleanAvatar(given);
       applyMeta(meta);
@@ -1559,8 +1560,9 @@ socket.on('build', (b) => {
   serverBuild = b;
 });
 socket.on('connect', () => {
-  if (myId) socket.emit('join', { room: roomSlug, name: $('#nameIn').value.trim(), avatar: myAvatar, custom: avatarCustom }, ({ id, state, layout: lay, avatar: given, error }) => {
+  if (myId) socket.emit('join', { room: roomSlug, name: $('#nameIn').value.trim(), avatar: myAvatar, custom: avatarCustom }, ({ id, state, layout: lay, avatar: given, error, subSearch }) => {
     if (error) return;
+    $('#osBox').hidden = !subSearch;
       if (given) myAvatar = cleanAvatar(given);
     myId = id; if (lay) L = cleanLayout(lay); applyState(state, true); layout();
     if (inCall) leaveCall();
@@ -1674,8 +1676,100 @@ async function loadSubFile(file) {
 // panel
 function setSubPanel(open) {
   $('#subPanel').hidden = !open;
-  if (open) updateSubUi();
+  if (open) { updateSubUi(); osPrefill(); }
 }
+
+// OpenSubtitles search (shown only when the server has an API key). A picked result loads for the whole room.
+const OS_LANGS = [['en', 'English'], ['it', 'Italiano'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['pt-br', 'Português (BR)'],
+  ['pt-pt', 'Português (PT)'], ['nl', 'Nederlands'], ['pl', 'Polski'], ['sv', 'Svenska'], ['tr', 'Türkçe'], ['ru', 'Русский'], ['ar', 'العربية'],
+  ['ja', '日本語'], ['ko', '한국어'], ['zh-cn', '中文 (简体)']];
+const osLang = $('#osLang'), osQ = $('#osQ'), osBox = $('#osResults');
+for (const [v, l] of OS_LANGS) osLang.append(new Option(l, v));
+{
+  const nav = (navigator.language || 'en').toLowerCase(), has = (v) => OS_LANGS.some(([x]) => x === v);
+  const saved = localStorage.getItem('gwSubLang');
+  osLang.value = has(saved) ? saved : has(nav) ? nav : has(nav.slice(0, 2)) ? nav.slice(0, 2) : 'en';
+}
+osLang.onchange = () => { localStorage.setItem('gwSubLang', osLang.value); if (osQ.value.trim()) osSearch(); };
+const osLangName = (code) => OS_LANGS.find(([v]) => v === String(code).toLowerCase())?.[1] || code;
+const osCount = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n));
+// A starting search from what's playing: the YouTube title, or the file name of a direct link (dots and underscores become spaces).
+let osGuess = '';
+function osGuessQuery() {
+  const m = roomState?.media;
+  if (!m) return '';
+  if (m.type === 'youtube') return yt?.getVideoData?.().title || '';
+  try {
+    const last = decodeURIComponent(new URL(m.url).pathname.split('/').pop() || '');
+    const stem = last.replace(/\.(mp4|mkv|webm|m4v|mov|m3u8)$/i, '');
+    if (stem === last || /^(index|master|playlist|video|stream|output|prog_index)$/i.test(stem)) return '';
+    // keep the title (and an SxxEyy), drop the year, resolution and release tags that follow it
+    const words = stem.replace(/[._]+/g, ' ').replace(/[\[\(].*?[\]\)]/g, ' ').trim().split(/\s+/);
+    const out = [];
+    for (const w of words) {
+      if (/^s\d{1,2}e\d{1,3}$/i.test(w)) { out.push(w); break; }
+      if (out.length && /^((19|20)\d{2}|\d{3,4}p|bluray|brrip|webrip|web(-dl)?|hdtv|dvdrip|x26[45]|h26[45]|hevc|remux|uhd|4k)$/i.test(w)) break;
+      out.push(w);
+    }
+    return out.join(' ');
+  } catch { return ''; }
+}
+function osPrefill() {
+  if ($('#osBox').hidden) return;
+  const g = osGuessQuery();
+  if (g && (!osQ.value.trim() || osQ.value === osGuess)) osQ.value = g;
+  osGuess = g;
+}
+function osMsg(text) { osBox.textContent = ''; const p = document.createElement('p'); p.className = 'osMsg'; p.textContent = text; osBox.append(p); }
+function osQuota(q) {
+  const el = $('#osNote');
+  el.querySelector('.osLeft')?.remove();
+  if (q?.remaining == null) return;
+  const s = document.createElement('b'); s.className = 'osLeft';
+  s.textContent = ` ${q.remaining} download${q.remaining === 1 ? '' : 's'} left today.`;
+  el.append(s);
+}
+let osReq = 0;
+function osSearch() {
+  const q = osQ.value.trim();
+  if (!q) { osQ.focus(); return; }
+  const req = ++osReq;
+  osMsg('Searching…');
+  socket.emit('os-search', { q, lang: osLang.value }, (r) => {
+    if (req !== osReq) return;
+    if (r.error) return osMsg(r.error);
+    osQuota(r.quota);
+    if (!r.results.length) return osMsg(`No ${osLangName(osLang.value)} subtitles for “${q}”. Try the original title, or another language.`);
+    osBox.textContent = '';
+    for (const it of r.results) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'osItem';
+      const n = document.createElement('b'); n.textContent = it.name;
+      const meta = document.createElement('small');
+      meta.textContent = [it.title && it.title !== it.name ? it.title : '', osLangName(it.lang), osCount(it.downloads) + ' downloads',
+        it.hi ? 'SDH' : '', it.ai ? 'machine-translated' : ''].filter(Boolean).join(' · ');
+      b.append(n, meta);
+      b.onclick = () => osGet(it, b);
+      osBox.append(b);
+    }
+  });
+}
+function osGet(it, b) {
+  const items = osBox.querySelectorAll('.osItem');
+  items.forEach((x) => (x.disabled = true));
+  b.classList.add('busy');
+  b.querySelector('small').textContent = 'Loading for everyone…';
+  socket.emit('os-get', { fileId: it.fileId, name: it.name }, (r) => {
+    items.forEach((x) => (x.disabled = false));
+    b.classList.remove('busy');
+    osQuota(r.quota);
+    if (r.error) { b.querySelector('small').textContent = r.error; b.classList.add('bad'); return; }
+    items.forEach((x) => x.classList.remove('sel', 'bad'));
+    b.classList.add('sel');
+    b.querySelector('small').textContent = 'Loaded for everyone';
+  });
+}
+$('#osForm').onsubmit = (e) => { e.preventDefault(); osSearch(); };
 
 $('#ccBtn').onclick = (e) => { e.stopPropagation(); setSubPanel($('#subPanel').hidden); };
 $('#subFileBtn').onclick = () => $('#subFile').click();

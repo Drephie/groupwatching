@@ -154,6 +154,15 @@
         <!-- subtitles panel (CC button). Subtitles are shared with the whole room. -->
         <div id="subPanel" class="pop" hidden>
           <div class="popHead"><b>Subtitles</b><span id="subName"></span></div>
+          <div id="osBox" hidden>
+            <form id="osForm" class="row" role="search">
+              <input id="osQ" type="search" aria-label="Movie or show to search" placeholder="Movie or show, e.g. Severance s01e02" autocomplete="off" maxlength="120" />
+              <select id="osLang" aria-label="Subtitle language"></select>
+              <button type="submit" class="pri" id="osGo">Search</button>
+            </form>
+            <div id="osResults" aria-live="polite"></div>
+            <p id="osNote" class="hintTxt">Search finds subtitles on <a href="https://www.opensubtitles.com" target="_blank" rel="noopener">OpenSubtitles.com</a> and loads them for everyone.</p>
+          </div>
           <div class="row">
             <button id="subFileBtn"><svg class="i"><use href="#i-upload"/></svg>Load .srt / .vtt</button>
             <span class="hintTxt">or drop the file anywhere</span>

@@ -8,6 +8,9 @@ const moderation = require('./moderation');
 const { newPuzzle, LEVELS } = require('./sudoku');
 const CK = require('./public/checkers.js');
 const { ogImage } = require('./og');
+// Local settings from .env (git ignores it); on Render they come from the dashboard's environment.
+try { process.loadEnvFile(path.join(__dirname, '.env')); } catch {}
+const OS = require('./opensubtitles');
 
 const PORT = process.env.PORT || 2828;
 const app = express();
@@ -189,24 +192,46 @@ io.on('connection', (socket) => {
     }
     socket.join(roomName);
     room.users.set(socket.id, { name: String(name || 'guest').slice(0, 32), inCall: false, cam: false, mic: false, avatar });
-    cb?.({ id: socket.id, state: publicState(room), layout: room.layout, avatar, meta: roomMeta.get(roomName) });
+    cb?.({ id: socket.id, state: publicState(room), layout: room.layout, avatar, meta: roomMeta.get(roomName), subSearch: OS.enabled() });
     broadcastUsers(roomName, room);
     io.to(roomName).emit('chat', { system: true, text: `${me()} joined`, ts: Date.now() });
     if (room.subs) socket.emit('subs', room.subs);
   });
 
   // Subtitles for the whole room (text of an .srt / .vtt). null removes them.
+  const setSubs = (name, text, from = '') => {
+    room.subs = { name: String(name || 'subtitles').slice(0, 120), text, by: me() };
+    io.to(roomName).emit('subs', room.subs);
+    io.to(roomName).emit('chat', { system: true, text: `${me()} added subtitles${from}: ${room.subs.name}`, ts: Date.now() });
+  };
   socket.on('subs', (sub) => {
     if (!room) return;
     if (sub && typeof sub.text === 'string' && sub.text.length <= 2.5e6) {
-      room.subs = { name: String(sub.name || 'subtitles').slice(0, 120), text: sub.text, by: me() };
-      io.to(roomName).emit('subs', room.subs);
-      io.to(roomName).emit('chat', { system: true, text: `${me()} added subtitles: ${room.subs.name}`, ts: Date.now() });
+      setSubs(sub.name, sub.text);
     } else if (sub === null && room.subs) {
       room.subs = null;
       io.to(roomName).emit('subs', null);
       io.to(roomName).emit('chat', { system: true, text: `${me()} removed the subtitles`, ts: Date.now() });
     }
+  });
+
+  // OpenSubtitles: search is free, each download counts against the server's daily limit (cached files don't).
+  let osSearchAt = 0, osGetAt = 0;
+  socket.on('os-search', async ({ q, lang } = {}, cb) => {
+    if (!room || typeof cb !== 'function') return;
+    if (Date.now() - osSearchAt < 1000) return cb({ error: 'One search a second, please' });
+    osSearchAt = Date.now();
+    cb(await OS.search(q, lang));
+  });
+  socket.on('os-get', async ({ fileId, name } = {}, cb) => {
+    if (!room || typeof cb !== 'function') return;
+    if (Date.now() - osGetAt < 4000) return cb({ error: 'Wait a few seconds between downloads' });
+    osGetAt = Date.now();
+    const r = await OS.download(fileId, name);
+    if (r.error) return cb(r);
+    if (!room) return;
+    setSubs(r.name, r.text, ' from OpenSubtitles');
+    cb({ ok: true, quota: r.quota });
   });
 
   socket.on('load', (raw) => {
