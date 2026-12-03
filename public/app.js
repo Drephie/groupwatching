@@ -382,18 +382,42 @@ function updateStatus() {
 // ======================================================================
 // Chat + users
 // ======================================================================
+// *bold*  _italic_  #twice as big#  (can nest: *_both_*). Builds DOM nodes, never HTML.
+const FMT_RE = /\*(?=\S)([^*\n]*?\S)\*|_(?=\S)([^_\n]*?\S)_|#(?=\S)([^#\n]*?\S)#/;
+function formatText(text) {
+  const frag = document.createDocumentFragment();
+  let rest = text;
+  for (let m; (m = FMT_RE.exec(rest)); ) {
+    if (m.index) frag.append(rest.slice(0, m.index));
+    const el = document.createElement(m[1] != null ? 'strong' : m[2] != null ? 'em' : 'span');
+    if (m[3] != null) el.className = 'x2';
+    el.appendChild(formatText(m[1] ?? m[2] ?? m[3]));
+    frag.appendChild(el);
+    rest = rest.slice(m.index + m[0].length);
+  }
+  if (rest) frag.append(rest);
+  return frag;
+}
 function addMsg(m) {
   const box = $('#msgs');
   const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   const d = document.createElement('div');
-  d.className = 'm' + (m.system ? ' sys' : '');
+  d.className = 'm' + (m.system ? ' sys' : '') + (m.whisper ? ' wh' : '') + (m.stamp ? ' stamp' : '');
   if (m.system) d.textContent = m.text;
   else {
     const b = document.createElement('b');
     b.textContent = m.from + ': ';
     if (m.fromId) { b.dataset.uid = m.fromId; const c = colorOf(m.fromId); if (c) b.style.setProperty('--uc', c); }
+    if (m.whisper) b.textContent = m.fromId === myId ? `You → ${m.toName}: ` : `${m.from} → you: `;
     const body = document.createElement('span');
-    body.textContent = m.text;
+    body.appendChild(formatText(m.text));
+    if (m.stamp) {
+      const a = document.createElement('a');
+      a.href = m.stamp.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'stampLink';
+      a.textContent = `📌 ${fmt(m.stamp.t)}`; a.title = m.stamp.url;
+      body.textContent = ''; if (m.text) body.append(' ', formatText(m.text));
+      d.append(b, a, body); box.appendChild(d); if (stick) box.scrollTop = box.scrollHeight; return;
+    }
     // only emoji (1-3)? show it big
     if (/^(\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f|\s){1,12}$/u.test(m.text) && /\p{Extended_Pictographic}/u.test(m.text) && [...m.text.replace(/\s/g, '')].length <= 6) body.className = 'big';
     d.append(b, body);
@@ -413,7 +437,8 @@ function makeItRain(text, fromId) {
   text = text.trim().slice(0, 40);
   if (!text || rains >= 3) return;
   rains++;
-  const box = $('#rain') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'rain' }));
+  const box = $('#rain') || $('#app').appendChild(Object.assign(document.createElement('div'), { id: 'rain' })); // inside #app, so it shows in fullscreen too
+  if (player === extPlayer) toExt({ type: 'cmd', cmd: { action: 'rain', text, color: colorOf(fromId) || '#ffc23d' } }); // and over the video in the other tab
   box.setAttribute('aria-hidden', 'true');
   const c = colorOf(fromId), n = text.length > 12 ? 24 : 36, rnd = (a, b) => a + Math.random() * (b - a);
   let last = 0;
@@ -456,12 +481,76 @@ pop.addEventListener('click', (e) => {
   inp.focus();
   inp.setSelectionRange(a + em.length, a + em.length);
 });
-$('#chatIn').addEventListener('input', () => {
-  const v = $('#chatIn').value, show = v.startsWith('/') && '/makeitrain'.startsWith(v.split(' ')[0].toLowerCase());
+// ---------------- chat commands ----------------
+const CMDS = [
+  ['/makeitrain', 'wow', 'makes your words rain on everyone\'s screen'],
+  ['/whisper', 'name message', 'only that person sees it'],
+  ['/savetimestamp', 'note', 'saves the video time with a link, and copies it'],
+];
+// "/whisper Sam Smith hi" -> the longest name the text starts with
+function whisperTarget(rest) {
+  const low = rest.toLowerCase();
+  return users.filter((u) => u.id !== myId && (low === u.name.toLowerCase() || low.startsWith(u.name.toLowerCase() + ' ')))
+    .sort((x, y) => y.name.length - x.name.length)[0] || null;
+}
+function cmdHint() {
+  const v = $('#chatIn').value, word = v.split(' ')[0].toLowerCase();
   let h = $('#cmdHint');
-  if (show && !h) { h = document.createElement('div'); h.id = 'cmdHint'; h.innerHTML = '<b>/makeitrain</b> wow &nbsp;·&nbsp; makes your words rain on everyone\'s screen'; $('#chatForm').before(h); }
-  if (!show) h?.remove();
-});
+  const list = v.startsWith('/') ? CMDS.filter(([c]) => c.startsWith(word) || (v.includes(' ') && c === word)) : [];
+  if (!list.length) { h?.remove(); return; }
+  if (!h) { h = document.createElement('div'); h.id = 'cmdHint'; $('#chatForm').before(h); }
+  h.textContent = '';
+  if (word === '/whisper' && v.includes(' ') && !whisperTarget(v.slice(9))) {
+    // pick who to whisper to
+    const others = users.filter((u) => u.id !== myId);
+    const lbl = document.createElement('span'); lbl.textContent = others.length ? 'Whisper to: ' : 'Nobody else is here yet.'; h.appendChild(lbl);
+    const q = v.slice(9).toLowerCase();
+    for (const u of others.filter((x) => x.name.toLowerCase().startsWith(q))) {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'whoBtn'; btn.textContent = u.name;
+      const c = colorOf(u.id); if (c) btn.style.setProperty('--uc', c);
+      btn.onclick = () => { $('#chatIn').value = `/whisper ${u.name} `; $('#chatIn').focus(); cmdHint(); };
+      h.appendChild(btn);
+    }
+    return;
+  }
+  for (const [c, arg, what] of list) {
+    const row = document.createElement('div'); row.className = 'cmdRow';
+    const bb = document.createElement('b'); bb.textContent = c; row.append(bb, ` ${arg} · ${what}`);
+    row.onclick = () => { $('#chatIn').value = c + ' '; $('#chatIn').focus(); cmdHint(); };
+    h.appendChild(row);
+  }
+}
+$('#chatIn').addEventListener('input', cmdHint);
+// link to the stream at time t (YouTube links jump straight there)
+function stampUrl(t) {
+  try {
+    const u = new URL(loadedUrl);
+    if (/(^|\.)youtube\.com$|(^|\.)youtu\.be$/.test(u.hostname)) { u.searchParams.set('t', `${t | 0}s`); return u.href; }
+    return u.href;
+  } catch { return null; }
+}
+function chatNote(text) { addMsg({ system: true, text }); }
+// returns true if the line was a command handled here
+function runCommand(v) {
+  const word = v.split(' ')[0].toLowerCase(), rest = v.slice(word.length).trim();
+  if (word === '/whisper') {
+    const u = whisperTarget(rest);
+    if (!u) { chatNote('Whisper to who? Type /whisper and pick a name.'); return true; }
+    const text = rest.slice(u.name.length).trim();
+    if (!text) { chatNote(`Type a message after ${u.name}.`); return true; }
+    socket.emit('whisper', { to: u.id, text });
+    return true;
+  }
+  if (word === '/savetimestamp') {
+    const url = player && loadedUrl ? stampUrl(player.time()) : null;
+    if (!url) { chatNote('Nothing is playing, so there is no time to save.'); return true; }
+    const t = player.time();
+    socket.emit('stamp', { t, url, note: rest });
+    navigator.clipboard?.writeText(`${fmt(t)}${rest ? ' ' + rest : ''} ${url}`).then(() => chatNote('Timestamp copied.'), () => {});
+    return true;
+  }
+  return false;
+}
 const setPop = (open) => { pop.hidden = !open; $('#emojiBtn').classList.toggle('on', open); };
 $('#emojiBtn').onclick = () => setPop(pop.hidden);
 document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !e.target.closest('#emojiPop, #emojiBtn')) setPop(false); });
@@ -471,7 +560,7 @@ $('#chatForm').onsubmit = (e) => {
   e.preventDefault();
   setPop(false);
   const v = withEmoji($('#chatIn').value.trim());
-  if (v) socket.emit('chat', v);
+  if (v && !runCommand(v)) socket.emit('chat', v);
   $('#chatIn').value = '';
   $('#cmdHint')?.remove();
 };

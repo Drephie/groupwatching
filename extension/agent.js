@@ -95,6 +95,7 @@
     if (c.action === 'arm') return arm(true);
     if (c.action === 'disarm') return arm(false);
     if (!armed) return;
+    if (c.action === 'rain') return rain(String(c.text || '').slice(0, 40), String(c.color || '#ffc23d'));
     const f = findVideo();
     if (!f) return;
     const v = f.v;
@@ -112,6 +113,32 @@
       nf ? nf.seek(Math.round(c.t * 1000)) : (v.currentTime = c.t);
     }
     report();
+  }
+
+  // /makeitrain from the room: the words fall over this page (works in fullscreen too).
+  // Web Animations only, no <style> tag, so sites with strict CSP still allow it.
+  function rain(text, color) {
+    if (!text || !/^#[0-9a-f]{3,8}$/i.test(color)) return;
+    const fs = document.fullscreenElement;
+    const host = fs && fs.tagName !== 'VIDEO' ? fs : document.documentElement;
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;overflow:hidden';
+    host.appendChild(box);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, rnd = (a, b) => a + Math.random() * (b - a);
+    let last = 0;
+    for (let i = 0, n = text.length > 12 ? 24 : 36; i < n; i++) {
+      const sp = document.createElement('span');
+      sp.textContent = text;
+      sp.style.cssText = `position:absolute;left:${rnd(-5, 95)}%;top:-12vh;white-space:nowrap;font:900 ${rnd(20, 56) | 0}px/1 system-ui,sans-serif;color:${color};text-shadow:0 2px 8px #000a`;
+      box.appendChild(sp);
+      const delay = rnd(0, 2200), dur = rnd(2400, 4200);
+      last = Math.max(last, delay + dur);
+      sp.animate(reduce
+        ? [{ opacity: 0, transform: `translateY(${rnd(20, 90)}vh)` }, { opacity: 1, offset: .3 }, { opacity: 0, transform: `translateY(${rnd(20, 90)}vh)` }]
+        : [{ transform: `translate(0,0) rotate(${rnd(-25, 25)}deg)` }, { transform: `translate(${rnd(-8, 8)}vw,125vh) rotate(${rnd(-40, 40)}deg)` }],
+        { duration: dur, delay, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'both' });
+    }
+    setTimeout(() => box.remove(), last + 200);
   }
 
   window.addEventListener('message', (e) => {

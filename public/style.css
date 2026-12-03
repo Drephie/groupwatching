@@ -219,7 +219,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--ring);
 #emojiPop .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
 #emojiPop button { height: 34px; font-size: 20px; padding: 0; background: none; border: none; border-radius: var(--r-sm); }
 @media (hover: hover) and (pointer: fine) { #emojiPop button:hover { background: var(--btn-hover); transform: scale(1.1); } }
-#msgs .m .big { font-size: 28px; line-height: 1.2; } /* message that's only emoji */
+#msgs .m .big { font-size: 28px; line-height: 1.2; }
+#msgs .m .x2 { font-size: 2em; line-height: 1.15; }
+#msgs .m strong { font-weight: 700; } /* message that's only emoji */
 
 /* ---------- call tiles ---------- */
 .tile { z-index: 5; background: #000; border-radius: 10px; overflow: hidden; cursor: grab; touch-action: none; user-select: none;
@@ -448,6 +450,13 @@ html.noMobile #noMobile { position: fixed; inset: 0; z-index: 1000; display: gri
 }
 #cmdHint { margin: 0 8px -4px; padding: 6px 10px; border-radius: var(--r); background: var(--panel2); border: 1px solid var(--border2); font-size: 12px; color: var(--muted); }
 #cmdHint b { color: var(--text); font-weight: 600; }
+#cmdHint { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+#cmdHint .cmdRow { flex-basis: 100%; cursor: pointer; padding: 2px 0; }
+@media (hover: hover) and (pointer: fine) { #cmdHint .cmdRow:hover b { color: var(--accent); } }
+#cmdHint .whoBtn { height: 24px; padding: 0 10px; font-size: 12px; border-radius: 999px; color: var(--uc, var(--text)); border: 1px solid color-mix(in srgb, var(--uc, var(--text)) 50%, transparent); background: transparent; }
+#msgs .m.wh { font-style: italic; padding: 3px 8px; margin-left: -8px; margin-right: -8px; border-radius: var(--r); background: color-mix(in srgb, var(--text) 6%, transparent); }
+#msgs .m .stampLink { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { #msgs .m .stampLink:hover { text-decoration: underline; } }
 
 body.noBrand #brand { display: none; }
 #settings .chk { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; flex-wrap: wrap; }

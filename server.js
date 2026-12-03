@@ -258,6 +258,18 @@ io.on('connection', (socket) => {
     io.to(roomName).emit('chat', { from: me(), fromId: socket.id, text: String(text).slice(0, 2000), ts: Date.now() });
   });
 
+  // /whisper: only the sender and the chosen person see it
+  socket.on('whisper', ({ to, text } = {}) => {
+    if (!room || !text || typeof to !== 'string' || to === socket.id || !room.users.has(to)) return;
+    const m = { from: me(), fromId: socket.id, to, toName: room.users.get(to).name, whisper: true, text: String(text).slice(0, 2000), ts: Date.now() };
+    io.to(to).emit('chat', m); socket.emit('chat', m);
+  });
+  // /savetimestamp: a chat message with the video time and a link to the stream
+  socket.on('stamp', ({ t, url, note } = {}) => {
+    if (!room || !Number.isFinite(t) || t < 0 || t > 1e6 || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return;
+    io.to(roomName).emit('chat', { from: me(), fromId: socket.id, stamp: { t, url: url.slice(0, 2000) }, text: String(note || '').slice(0, 300), ts: Date.now() });
+  });
+
   // ---- WebRTC signaling (mesh) ----
   socket.on('rtc-join', (av = {}) => {
     if (!room) return;
