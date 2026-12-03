@@ -485,7 +485,7 @@ pop.addEventListener('click', (e) => {
 const CMDS = [
   ['/makeitrain', 'wow', 'makes your words rain on everyone\'s screen'],
   ['/whisper', 'name message', 'only that person sees it'],
-  ['/savetimestamp', 'note', 'saves the video time with a link, and copies it'],
+  ['/timestamp', 'note', 'saves the video time with a link, and copies it'],
   ['/style', '', 'shows the text styles (only you see it)'],
 ];
 // "/whisper Sam Smith hi" -> the longest name the text starts with
@@ -567,7 +567,7 @@ function runCommand(v) {
     socket.emit('whisper', { to: u.id, text });
     return true;
   }
-  if (word === '/savetimestamp') {
+  if (word === '/timestamp') {
     const url = player && loadedUrl ? stampUrl(player.time()) : null;
     if (!url) { chatNote('Nothing is playing, so there is no time to save.'); return true; }
     const t = player.time();
