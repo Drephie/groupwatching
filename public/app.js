@@ -649,24 +649,42 @@ function place(el, x, y, w, h) {
   el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(h) + 'px';
 }
 
-// Grid for docked cameras inside the chat (compact mode): ceil(sqrt(n)) columns, full chat width.
-// Returns null if they'd take more than half of the chat's height (then they use the bottom strip).
-function chatCamGrid(docked, cr) {
-  const n = docked.length;
-  if (!n) return { cells: [], height: 0 };
-  const cols = Math.ceil(Math.sqrt(n));
-  const tw = (cr.w - PAD * (cols + 1)) / cols;
+// Grid for docked cameras inside the chat (compact mode).
+// Wide chat: ceil(sqrt(n)) columns side by side, up to half the chat's height.
+// Narrow chat (under STACK_W): one under the other, up to 75% of the height; tiles shrink to fit,
+// and a 2-column grid is used instead only when that gives bigger cameras (many people).
+// Returns null if they don't fit (then they use the bottom strip).
+const STACK_W = 340;
+function gridCells(docked, cr, cols, maxH) {
+  let tw = (cr.w - PAD * (cols + 1)) / cols;
+  const rows = Math.ceil(docked.length / cols);
+  // tallest tile per row at width tw, then shrink tw so the whole grid fits in maxH
+  const rowAr = []; docked.forEach((t, i) => { const r = (i / cols) | 0; rowAr[r] = Math.min(rowAr[r] ?? Infinity, t.ar); });
+  const sumInv = rowAr.reduce((s2, ar) => s2 + 1 / ar, 0);
+  tw = Math.min(tw, (maxH - PAD * (rows + 1)) / sumInv);
+  if (tw < 60) return null;
+  const x0 = (cr.w - (cols * tw + (cols - 1) * PAD)) / 2; // centred when shrunk
   const cells = [];
   let y = PAD, rowH = 0;
   docked.forEach((t, i) => {
     const col = i % cols;
     if (col === 0 && i) { y += rowH + PAD; rowH = 0; }
     const h = tw / t.ar;
-    cells.push({ t, x: PAD + col * (tw + PAD), y, w: tw, h });
+    cells.push({ t, x: x0 + col * (tw + PAD), y, w: tw, h });
     rowH = Math.max(rowH, h);
   });
-  const height = y + rowH + PAD;
-  return height <= 0.5 * (cr.h - HEAD) ? { cells, height } : null;
+  return { cells, height: y + rowH + PAD, tw };
+}
+function chatCamGrid(docked, cr) {
+  const n = docked.length;
+  if (!n) return { cells: [], height: 0 };
+  const room = cr.h - HEAD;
+  if (cr.w < STACK_W) {
+    const opts = [gridCells(docked, cr, 1, 0.75 * room), n > 2 ? gridCells(docked, cr, 2, 0.75 * room) : null].filter(Boolean);
+    return opts.sort((p, q) => q.tw - p.tw)[0] || null;
+  }
+  const g = gridCells(docked, cr, Math.ceil(Math.sqrt(n)), Infinity);
+  return g && g.height <= 0.5 * room ? g : null;
 }
 
 function layout() {
