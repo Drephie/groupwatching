@@ -10,6 +10,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <script>
+    // Phones and tablets aren't supported yet. Only touch-only devices count: a small desktop window still works.
+    (function () {
+      var ua = navigator.userAgent, d = navigator.userAgentData;
+      var mobileUa = (d && d.mobile) || /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|Opera Mini/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      var hasMouse = matchMedia('(any-pointer: fine)').matches;
+      if (mobileUa && !hasMouse) document.documentElement.classList.add('noMobile');
+    })();
+  </script>
 </head>
 <body>
   <!-- UI icons (stroke, 24px grid). Used as <svg class="i"><use href="#i-name"/></svg> -->
@@ -27,20 +37,34 @@
     <symbol id="i-dock" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M15 3v18"/></symbol>
     <symbol id="i-compact" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 3v6M15 3v6"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
-    <symbol id="i-search" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 8-8M20 12a8 8 0 0 1-8 8"/><path d="M10 9.5v5l4-2.5z"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
     <symbol id="i-cc" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10.5 10.2a2.5 2.5 0 1 0 0 3.6M17 10.2a2.5 2.5 0 1 0 0 3.6"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r=".8"/><circle cx="15.5" cy="15.5" r=".8"/><circle cx="12" cy="12" r=".8"/></symbol>
   </svg>
 
+  <!-- phones and tablets: not supported yet (set by the script in <head>) -->
+  <div id="noMobile">
+    <div>
+      <h1>groupwatching</h1>
+      <p><b>This site doesn't work on phones or tablets yet.</b></p>
+      <p>Open this link on a computer to watch together:</p>
+      <code id="noMobileLink"></code>
+    </div>
+  </div>
+  <script>document.getElementById('noMobileLink').textContent = location.href;</script>
+
   <!-- Join dialog: the click also unlocks autoplay for remote play commands -->
   <div id="join">
     <form id="joinForm">
       <div class="joinHead">
-        <span class="kicker">groupwatching · watch together</span>
+        <p id="joinLead">Watch together</p>
         <h1 id="joinTitle">groupwatching</h1>
       </div>
-      <label>Room name <input id="roomIn" required maxlength="48" placeholder="e.g. Movie Night" autocomplete="off" /></label>
+      <label id="roomLbl">Room name <input id="roomIn" required maxlength="48" placeholder="e.g. Movie Night" autocomplete="off" /></label>
       <div id="roomInfo" class="note"></div>
       <div id="joinThemes" class="themePick" hidden></div>
       <label>Your name <input id="nameIn" required maxlength="32" autocomplete="nickname" /></label>
@@ -57,7 +81,7 @@
         <span id="brand">on groupwatching</span>
       </div>
       <div class="loadBox">
-        <svg class="i"><use href="#i-search"/></svg>
+        <svg class="i"><use href="#i-link"/></svg>
         <input id="urlIn" aria-label="Video link" placeholder="Paste a link: YouTube, .mp4, .m3u8, Netflix, Disney+, Prime…" />
         <select id="modeSel" title="Where the video plays" aria-label="Where the video plays">
           <option value="auto">Auto</option>
@@ -93,18 +117,6 @@
             <span class="hintTxt">or drop the file anywhere</span>
             <input type="file" id="subFile" accept=".srt,.vtt,.txt" hidden />
           </div>
-          <div id="osBox">
-            <div class="row">
-              <input id="osQ" placeholder="Search OpenSubtitles: title or tt1234567" aria-label="Search OpenSubtitles" />
-              <select id="osLang" aria-label="Language">
-                <option value="en">EN</option><option value="it">IT</option><option value="es">ES</option><option value="fr">FR</option>
-                <option value="de">DE</option><option value="pt-PT,pt-BR">PT</option><option value="nl">NL</option><option value="pl">PL</option>
-                <option value="ru">RU</option><option value="ja">JA</option><option value="ko">KO</option><option value="zh-CN,zh-TW">ZH</option>
-              </select>
-              <button id="osGo" class="pri">Search</button>
-            </div>
-            <div id="osRes"></div>
-          </div>
           <div class="row"><span class="lab">Timing</span><button data-off="-0.5" aria-label="Subtitles earlier">−0.5s</button><b id="subOffLbl">0.0s</b><button data-off="0.5" aria-label="Subtitles later">+0.5s</button></div>
           <div class="row"><span class="lab">Size</span><button data-size="0.8">S</button><button data-size="1">M</button><button data-size="1.3">L</button></div>
           <div class="row"><label class="chk"><input type="checkbox" id="subShow" checked /> Show for me</label><span class="grow"></span><button id="subRemove" disabled>Remove for everyone</button></div>
@@ -126,9 +138,10 @@
       <div class="gutter" id="gCams" title="Drag to resize"></div>
       <section id="cams" class="win">
         <div class="winHead">
-          <span class="wt">Call</span>
+          <span class="wt" title="Drag a camera out to float it. Drop it here to dock it.">Call</span>
           <button id="callBtn">Join call</button>
-          <span class="hint">Drag a camera out to float it. Drop it here to dock it.</span>
+          <button id="micBtn" class="tog" hidden aria-pressed="false"><svg class="i"><use href="#i-mic"/></svg><span>Mic</span></button>
+          <button id="camBtn" class="tog" hidden aria-pressed="false"><svg class="i"><use href="#i-video"/></svg><span>Camera</span></button>
           <button class="hideWin icon" data-win="cams" title="Hide" aria-label="Hide call"><svg class="i"><use href="#i-minus"/></svg></button>
         </div>
       </section>
@@ -145,7 +158,7 @@
         </div>
         <div id="msgs"></div>
         <div id="emojiPop" hidden></div>
-        <form id="chatForm"><button type="button" id="emojiBtn" class="icon" title="Emoji" aria-label="Emoji">😊</button><input id="chatIn" placeholder="Message…" autocomplete="off" aria-label="Message" /><button class="send pri" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button></form>
+        <form id="chatForm"><button type="button" id="emojiBtn" class="icon" title="Emoji" aria-label="Emoji"><svg class="i"><use href="#i-smile"/></svg></button><input id="chatIn" placeholder="Message…" autocomplete="off" aria-label="Message" /><button class="send pri" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button></form>
         <div class="rs" title="Resize"></div>
       </section>
     </main>
@@ -156,27 +169,27 @@
 
   <!-- settings: room (for everyone) + your "lil guy", shown when your camera is off -->
   <dialog id="settings">
-    <h3>Room <span class="sub">changes it for everyone</span></h3>
+    <h2>Room <span class="sub">changes it for everyone</span></h2>
     <label class="roomRow">Name <input id="roomTitleIn" maxlength="48" /></label>
     <div id="setThemes" class="themePick"></div>
     <div class="avBtns"><span></span><button id="roomSave" class="pri">Save room</button></div>
     <hr />
-    <h3>Your lil guy</h3>
+    <h2>Your lil guy <span class="sub">shown when your camera is off</span></h2>
     <div id="avPreview"></div>
     <div class="avRows">
-      <div><span>Color</span><button data-k="body" data-step="-1" aria-label="Previous color">‹</button><b id="av_body"></b><button data-k="body" data-step="1" aria-label="Next color">›</button></div>
-      <div><span>Background</span><button data-k="bg" data-step="-1" aria-label="Previous background">‹</button><b id="av_bg"></b><button data-k="bg" data-step="1" aria-label="Next background">›</button></div>
-      <div><span>Hat / extra</span><button data-k="acc" data-step="-1" aria-label="Previous hat">‹</button><b id="av_acc"></b><button data-k="acc" data-step="1" aria-label="Next hat">›</button></div>
-      <div><span>Eyes</span><button data-k="eyes" data-step="-1" aria-label="Previous eyes">‹</button><b id="av_eyes"></b><button data-k="eyes" data-step="1" aria-label="Next eyes">›</button></div>
+      <div class="swRow"><span>Color</span><div class="sws" id="av_body" role="radiogroup" aria-label="Color"></div></div>
+      <div class="swRow"><span>Background</span><div class="sws" id="av_bg" role="radiogroup" aria-label="Background"></div></div>
+      <div><span>Hat / extra</span><button class="icon" data-k="acc" data-step="-1" aria-label="Previous hat"><svg class="i"><use href="#i-left"/></svg></button><b id="av_acc"></b><button class="icon" data-k="acc" data-step="1" aria-label="Next hat"><svg class="i"><use href="#i-right"/></svg></button></div>
+      <div><span>Eyes</span><button class="icon" data-k="eyes" data-step="-1" aria-label="Previous eyes"><svg class="i"><use href="#i-left"/></svg></button><b id="av_eyes"></b><button class="icon" data-k="eyes" data-step="1" aria-label="Next eyes"><svg class="i"><use href="#i-right"/></svg></button></div>
     </div>
-    <div class="avBtns"><button id="avRandom"><svg class="i"><use href="#i-dice"/></svg>Randomize</button><span></span><button id="avCancel">Cancel</button><button id="avSave" class="pri">Save</button></div>
+    <div class="avBtns"><button id="avRandom"><svg class="i"><use href="#i-dice"/></svg>Randomize</button><span></span><button id="avCancel">Cancel</button><button id="avSave" class="pri">Save lil guy</button></div>
     <hr />
     <p class="legal"><a href="/terms.html" target="_blank">Terms</a> · <a href="#" class="reportLink">Report this room</a> · <a class="contactLink" href="mailto:hello@groupwatching.xyz">Contact</a></p>
   </dialog>
 
   <!-- shown once, before the first link that isn't from a known legal platform -->
   <dialog id="agreeDlg" class="small">
-    <h3>Before you load a link</h3>
+    <h2>Before you load a link</h2>
     <p>groupwatching keeps playback in sync. It doesn't host or provide any video.</p>
     <p>Only play content you have the right to watch. Pirated content isn't allowed: rooms that play it get closed, and the links and sites get blocked. <a href="/terms.html" target="_blank">Terms</a></p>
     <label class="chk"><input type="checkbox" id="agreeChk" /> I'll only load videos I have the right to stream</label>
@@ -184,7 +197,7 @@
   </dialog>
 
   <dialog id="reportDlg" class="small">
-    <h3>Report this room</h3>
+    <h2>Report this room</h2>
     <p>Tell us what's wrong, for example pirated content or abuse. Reports are anonymous.</p>
     <textarea id="reportReason" rows="4" maxlength="1000" placeholder="What's wrong?" aria-label="What's wrong"></textarea>
     <label class="chk" id="reportUrlRow"><input type="checkbox" id="reportIncl" checked /> Include the link playing now: <code id="reportUrl"></code></label>

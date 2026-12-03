@@ -21,7 +21,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.get('/room-info', (req, res) => {
   const slug = slugify(req.query.room);
   const meta = roomMeta.get(slug);
-  res.json({ slug, exists: !!meta, title: meta?.title || null, theme: meta?.theme || null, people: rooms.get(slug)?.users.size || 0 });
+  res.json({ slug, exists: !!meta, title: meta?.title || null, theme: meta?.theme || null, people: rooms.get(slug)?.users.size || 0,
+    names: [...(rooms.get(slug)?.users.values() || [])].slice(0, 4).map((u) => u.name) });
 });
 // WebRTC servers for the call. STUN finds each device's public address; TURN relays video when a direct path fails.
 // TURN from env: TURN_URL (comma-separated, e.g. "turn:host:3478,turns:host:443"), TURN_USER, TURN_PASS.
@@ -49,48 +50,6 @@ moderation.mount(app, {
 });
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 3e6 }); // room-wide subtitle files travel over the socket
-
-// ---- OpenSubtitles (optional): search + download through this server, so the API key stays here ----
-// Key: env OPENSUBTITLES_API_KEY, or a file "opensubtitles.key" next to this file (free key: opensubtitles.com > API consumers).
-const OS_API = 'https://api.opensubtitles.com/api/v1';
-const osKey = () => process.env.OPENSUBTITLES_API_KEY || (() => { try { return require('fs').readFileSync(path.join(__dirname, 'opensubtitles.key'), 'utf8').trim(); } catch { return ''; } })();
-const osHeaders = () => ({ 'Api-Key': osKey(), 'User-Agent': 'groupwatching v1.0', Accept: 'application/json', 'Content-Type': 'application/json' });
-app.get('/subs/status', (req, res) => res.json({ opensubtitles: !!osKey() }));
-app.get('/subs/search', async (req, res) => {
-  if (!osKey()) return res.status(503).json({ error: 'no-key' });
-  const q = String(req.query.q || '').trim().slice(0, 120), lang = String(req.query.lang || 'en').replace(/[^a-z,-]/gi, '').slice(0, 40);
-  if (!q) return res.json({ results: [] });
-  const params = new URLSearchParams({ languages: lang, order_by: 'download_count' });
-  const imdb = q.match(/^tt(\d{5,9})$/i);
-  if (imdb) params.set('imdb_id', imdb[1]); else params.set('query', q);
-  try {
-    const r = await fetch(`${OS_API}/subtitles?${params}`, { headers: osHeaders() });
-    if (!r.ok) return res.status(502).json({ error: `OpenSubtitles said ${r.status}` });
-    const j = await r.json();
-    const results = (j.data || []).flatMap((d) => (d.attributes?.files || []).slice(0, 1).map((f) => ({
-      fileId: f.file_id, name: d.attributes.release || f.file_name || d.attributes.feature_details?.title || 'subtitle',
-      title: d.attributes.feature_details?.title || '', year: d.attributes.feature_details?.year || null,
-      season: d.attributes.feature_details?.season_number || null, episode: d.attributes.feature_details?.episode_number || null,
-      lang: d.attributes.language, downloads: d.attributes.download_count || 0, hi: !!d.attributes.hearing_impaired,
-    }))).slice(0, 40);
-    res.json({ results });
-  } catch (e) { res.status(502).json({ error: 'Could not reach OpenSubtitles' }); }
-});
-app.get('/subs/download', async (req, res) => {
-  if (!osKey()) return res.status(503).json({ error: 'no-key' });
-  const fileId = parseInt(req.query.fileId, 10);
-  if (!fileId) return res.status(400).json({ error: 'bad file id' });
-  try {
-    const r = await fetch(`${OS_API}/download`, { method: 'POST', headers: osHeaders(), body: JSON.stringify({ file_id: fileId, sub_format: 'srt' }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.link) return res.status(502).json({ error: j.message || `OpenSubtitles said ${r.status}` });
-    const f = await fetch(j.link);
-    if (!f.ok) return res.status(502).json({ error: 'Download failed' });
-    const buf = Buffer.from(await f.arrayBuffer());
-    if (buf.length > 2.5e6) return res.status(413).json({ error: 'File too big' });
-    res.json({ name: j.file_name || `subtitle-${fileId}.srt`, text: buf.toString('utf8'), remaining: j.remaining ?? null });
-  } catch (e) { res.status(502).json({ error: 'Could not reach OpenSubtitles' }); }
-});
 
 /**
  * Room state. Playback is server-authoritative:

@@ -20,7 +20,6 @@ The server is one Node process that keeps rooms in memory. Any host that runs `n
 2. Runtime **Node**, Build command `npm install`, Start command `npm start`, Health check path `/healthz`.
 3. Plan: **Free** to try. It sleeps after ~15 min without visitors; the first visit then waits ~1 min and open rooms are lost. For real evenings use **Starter** (about $7/month).
 4. Optional env vars (Environment tab):
-   - `OPENSUBTITLES_API_KEY`: subtitle search (free key at opensubtitles.com → API consumers).
    - `TURN_URL`, `TURN_USER`, `TURN_PASS`: video call relay (step 4).
    - `ADMIN_TOKEN`: a long random password (12+ characters). Turns on the admin page at `/admin`: reports, live rooms, close room, block link or site.
    - `CONTACT_EMAIL`: shown in Terms and in the app. Default `hello@groupwatching.xyz`; set up free email forwarding for it at Porkbun (Domain → Email Forwarding).
@@ -55,7 +54,7 @@ Only needed for DRM sites. Not on the Chrome Web Store yet.
 
 1. Start with 3–5 people you can message directly.
 2. Test plan for each evening:
-   - [ ] Join from a link (desktop + phone)
+   - [ ] Join from a link (desktop; phones see a "not supported yet" page)
    - [ ] YouTube video: play, pause, seek from different people
    - [ ] One person on slow internet: everyone pauses while they buffer
    - [ ] Subtitles: drop an .srt, check timing ±
@@ -67,7 +66,7 @@ Only needed for DRM sites. Not on the Chrome Web Store yet.
 ## Moderation
 
 - Legal platforms load directly. Any other link shows a one-time "I'll only load videos I have the right to stream" agreement, and the server refuses it without that agreement or if it's blocked.
-- Every room: ⚙ Settings → **Report this room**. Reports show up on `/admin` and in the server log.
+- Every room: Settings (gear icon) → **Report this room**. Reports show up on `/admin` and in the server log.
 - On `/admin`: close a room (everyone is sent out, the room can't be reopened), block a link, block a whole site.
 - Terms: `/terms.html`. Before a public launch, have an IP / digital-services lawyer review it.
 

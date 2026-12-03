@@ -373,7 +373,9 @@ function updateStatus() {
     ov.textContent = msg; ov.classList.add('show'); setStatus(msg);
   } else {
     ov.classList.remove('show');
-    if (s?.by && s.reason) setStatus(`${s.by}: ${s.reason}` + (s.media ? '' : ''));
+    const said = { load: 'loaded a video', play: 'pressed play', pause: 'paused', seek: 'skipped to ' + fmt(s?.position || 0) }[s?.reason];
+    if (s?.by && said) setStatus(`${s.by} ${said}`);
+    else if (s?.reason === 'release') setStatus('Everyone is caught up');
   }
 }
 
@@ -389,7 +391,7 @@ function addMsg(m) {
   else {
     const b = document.createElement('b');
     b.textContent = m.from + ': ';
-    if (m.fromId) { b.dataset.uid = m.fromId; const c = colorOf(m.fromId); if (c) b.style.color = c; }
+    if (m.fromId) { b.dataset.uid = m.fromId; const c = colorOf(m.fromId); if (c) b.style.setProperty('--uc', c); }
     const body = document.createElement('span');
     body.textContent = m.text;
     // only emoji (1-3)? show it big
@@ -442,7 +444,12 @@ $('#chatForm').onsubmit = (e) => {
 };
 socket.on('users', (list) => {
   users = list;
-  $('#users').textContent = list.map((u) => u.name + (u.inCall ? ' 🎙' : '')).join(', ');
+  const ul = $('#users'); ul.textContent = '';
+  list.forEach((u, i) => {
+    const w = document.createElement('span'); w.className = 'who'; w.dataset.uid = u.id; w.textContent = u.name;
+    if (u.inCall) { w.insertAdjacentHTML('beforeend', '<svg class="i" aria-label="in the call"><use href="#i-mic"/></svg>'); }
+    ul.append(i ? ', ' : '', w);
+  });
   renderTiles();
   recolorNames();
 });
@@ -797,7 +804,7 @@ function colorOf(id) {
   return u ? AV.body[cleanAvatar(u.avatar).body] : null;
 }
 function recolorNames() {
-  document.querySelectorAll('#msgs b[data-uid]').forEach((b) => { const c = colorOf(b.dataset.uid); if (c) b.style.color = c; });
+  document.querySelectorAll('#msgs b[data-uid], #users .who[data-uid]').forEach((b) => { const c = colorOf(b.dataset.uid); if (c) b.style.setProperty('--uc', c); });
 }
 
 // ---------------- call (WebRTC mesh; server only relays signaling) ----------------
@@ -848,6 +855,7 @@ function addTileControls(t) {
     const b = document.createElement('button');
     b.className = 'ic ' + kind;
     b.innerHTML = ICON[kind];
+    b.setAttribute('aria-label', kind === 'cam' ? 'Camera' : 'Mic');
     b.onclick = (e) => { e.stopPropagation(); toggleDevice(kind === 'cam' ? 'video' : 'audio'); };
     ctl.appendChild(b);
     return b;
@@ -883,11 +891,23 @@ function renderTiles() {
       t.camBtn.classList.toggle('off', !local.video);
       t.micBtn.title = local.audio ? 'Turn mic off' : 'Turn mic on';
       t.camBtn.title = local.video ? 'Turn camera off' : 'Turn camera on';
+      t.micBtn.setAttribute('aria-pressed', !!local.audio); t.camBtn.setAttribute('aria-pressed', !!local.video);
       t.ctl.hidden = !inCall;
     }
   }
+  // Mic / Camera toggles in the call header (always visible while in the call)
+  for (const [id, kind, name] of [['#micBtn', 'audio', 'Mic'], ['#camBtn', 'video', 'Camera']]) {
+    const b = $(id), on = !!local[kind];
+    b.hidden = !inCall;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+    b.querySelector('span').textContent = name + (on ? ' on' : ' off');
+    b.title = (on ? 'Turn ' : 'Turn ') + name.toLowerCase() + (on ? ' off' : ' on');
+  }
   layout();
 }
+$('#micBtn').onclick = () => toggleDevice('audio');
+$('#camBtn').onclick = () => toggleDevice('video');
 
 const avState = () => ({ cam: !!local.video, mic: !!local.audio });
 
@@ -1006,7 +1026,7 @@ function joinCall() {
   inCall = true;
   socket.emit('rtc-join', avState());
   $('#callBtn').textContent = 'Leave call';
-  $('#callBtn').classList.add('on');
+  $('#callBtn').classList.add('leave');
   renderTiles();
 }
 function leaveCall() {
@@ -1016,7 +1036,7 @@ function leaveCall() {
   stopDevice('audio');
   stopDevice('video');
   $('#callBtn').textContent = 'Join call';
-  $('#callBtn').classList.remove('on');
+  $('#callBtn').classList.remove('leave');
   renderTiles();
 }
 $('#callBtn').onclick = () => (inCall ? leaveCall() : joinCall());
@@ -1025,12 +1045,25 @@ $('#callBtn').onclick = () => (inCall ? leaveCall() : joinCall());
 let draftAvatar = null;
 function renderSettings() {
   $('#avPreview').innerHTML = avatarSvg(draftAvatar);
-  for (const k of AV_KEYS) $(`#av_${k}`).textContent = k === 'acc' || k === 'eyes' ? AV[k][draftAvatar[k]] : `${draftAvatar[k] + 1}/${AV[k].length}`;
+  for (const k of ['acc', 'eyes']) $(`#av_${k}`).textContent = AV[k][draftAvatar[k]];
+  for (const k of ['body', 'bg']) {
+    const box = $(`#av_${k}`); box.textContent = '';
+    AV[k].forEach((c, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'sw' + (i === draftAvatar[k] ? ' sel' : '');
+      b.style.background = c; b.dataset.k = k; b.dataset.pick = i;
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === draftAvatar[k]);
+      b.setAttribute('aria-label', `${k === 'bg' ? 'Background' : 'Color'} ${i + 1}`);
+      box.appendChild(b);
+    });
+  }
 }
 $('#settingsBtn').onclick = () => { draftAvatar = { ...myAvatar }; renderSettings(); $('#settings').showModal(); };
 $('#settings').addEventListener('click', (e) => {
-  const step = e.target.dataset.step, k = e.target.dataset.k;
-  if (step && k) { draftAvatar[k] = (draftAvatar[k] + +step + AV[k].length) % AV[k].length; renderSettings(); }
+  const btn = e.target.closest('button[data-k]'); if (!btn) return;
+  const { step, k, pick } = btn.dataset;
+  if (pick != null) { draftAvatar[k] = +pick; renderSettings(); }
+  else if (step) { draftAvatar[k] = (draftAvatar[k] + +step + AV[k].length) % AV[k].length; renderSettings(); }
 });
 $('#avRandom').onclick = () => { draftAvatar = randomAvatar(); renderSettings(); };
 $('#avSave').onclick = () => {
@@ -1097,13 +1130,15 @@ async function checkRoom() {
   const info2 = $('#roomInfo');
   info2.textContent = '';
   if (info.exists) {
-    const b = document.createElement('b'); b.textContent = info.title;
-    info2.append('Joining ', b, ` · ${info.people} ${info.people === 1 ? 'person' : 'people'} here · theme: ${info.theme}`);
+    const who = info.names?.length ? info.names.join(', ') + (info.people > info.names.length ? ` and ${info.people - info.names.length} more` : '') + (info.people === 1 ? ' is' : ' are') + ' here.' : 'Nobody is here yet.';
+    info2.append(who);
+    if (invited) { $('#roomLbl').hidden = true; $('#joinLead').textContent = "You're invited to"; }
     $('#joinThemes').hidden = true;
     $('#joinTitle').textContent = info.title;
     applyTheme(info.theme);
   } else {
-    info2.append('New room. Pick its theme (you can change it later in ⚙):');
+    if (invited) { $('#roomLbl').hidden = false; $('#joinLead').textContent = 'Watch together'; }
+    info2.append('New room. Pick its look. You can change it later in Settings.');
     $('#joinThemes').hidden = false;
     $('#joinTitle').textContent = raw;
     applyTheme(joinTheme);
@@ -1124,6 +1159,7 @@ $('#roomSave').onclick = () => {
 };
 
 const params = new URLSearchParams(location.search);
+const invited = !!params.get('room');
 $('#nameIn').value = localStorage.getItem('28name') || '';
 if (params.get('room')) {
   // invite link: show the room's real name if it exists
@@ -1198,13 +1234,17 @@ $('#copyLink').onclick = async () => {
     const lan = await fetch('/lan').then((r) => r.json()).catch(() => ({}));
     if (lan.ip) link = `https://${lan.ip}:${lan.httpsPort}/${location.search}`;
   }
-  navigator.clipboard?.writeText(link).catch(() => {});
+  const ok = await navigator.clipboard?.writeText(link).then(() => true, () => false);
   setStatus('Invite link: ' + link);
+  const lbl = $('#copyLink .lblTxt');
+  lbl.textContent = ok ? 'Copied' : 'Invite';
+  $('#copyLink').classList.toggle('done', !!ok);
+  clearTimeout(lbl._t); lbl._t = setTimeout(() => { lbl.textContent = 'Invite'; $('#copyLink').classList.remove('done'); }, 1800);
 };
 
 // ======================================================================
 // Subtitles: one .srt / .vtt per room, shown to everyone over the video.
-// Load from a file (button or drag-and-drop anywhere) or from OpenSubtitles (searched through our server).
+// Load from a file (button or drag-and-drop anywhere).
 // Timing offset, size and "show for me" are per viewer.
 // ======================================================================
 let subCues = [], subMeta = null, subOffset = 0, subShown = '';
@@ -1283,69 +1323,14 @@ async function loadSubFile(file) {
 }
 
 // panel
-let osEnabled = null;
 function setSubPanel(open) {
   $('#subPanel').hidden = !open;
-  if (!open) return;
-  updateSubUi();
-  if (!$('#osQ').value && roomState?.media?.url) {
-    try {
-      const last = decodeURIComponent(new URL(roomState.media.url).pathname.split('/').pop() || '');
-      const guess = last.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[._]+/g, ' ').trim();
-      if (guess && !/^(index|master|playlist|manifest|watch)$/i.test(guess)) $('#osQ').value = guess;
-    } catch {}
-  }
-  if (osEnabled === null) {
-    fetch('/subs/status').then((r) => r.json()).then((j) => { osEnabled = !!j.opensubtitles; osNote(); }).catch(() => {});
-  } else osNote();
-}
-function osNote() {
-  if (osEnabled !== false || $('#osRes').childElementCount) return;
-  const m = document.createElement('div'); m.className = 'msg';
-  m.innerHTML = 'OpenSubtitles search needs a free API key on the server. Put it in <code>groupwatching/opensubtitles.key</code> and restart. Loading a file works without it.';
-  $('#osRes').replaceChildren(m);
-}
-const lang0 = (navigator.language || 'en').slice(0, 2).toLowerCase();
-const langOpt = [...$('#osLang').options].find((o) => o.value.split(',')[0].startsWith(lang0));
-if (langOpt) $('#osLang').value = langOpt.value;
-
-async function osSearch() {
-  const q = $('#osQ').value.trim();
-  if (!q) return $('#osQ').focus();
-  const box = $('#osRes');
-  const msg = (t) => { const m = document.createElement('div'); m.className = 'msg'; m.textContent = t; box.replaceChildren(m); };
-  msg('Searching…');
-  const r = await fetch(`/subs/search?q=${encodeURIComponent(q)}&lang=${encodeURIComponent($('#osLang').value)}`).catch(() => null);
-  const j = await r?.json().catch(() => null);
-  if (!r || !j) return msg('Could not reach the server.');
-  if (j.error === 'no-key') { osEnabled = false; box.textContent = ''; return osNote(); }
-  if (j.error) return msg(j.error);
-  if (!j.results.length) return msg('Nothing found. Try the exact title, or an IMDb id like tt0133093.');
-  box.textContent = '';
-  for (const s of j.results) {
-    const b = document.createElement('button'); b.type = 'button';
-    const t = document.createElement('span'); t.className = 't'; t.textContent = s.name;
-    const n = document.createElement('span'); n.className = 'n'; n.textContent = '↓' + (s.downloads >= 1000 ? Math.round(s.downloads / 1000) + 'k' : s.downloads);
-    const d = document.createElement('span'); d.className = 'd';
-    d.textContent = [s.title + (s.year ? ` (${s.year})` : ''), s.season ? `S${s.season}E${s.episode ?? '?'}` : '', s.lang?.toUpperCase(), s.hi ? 'hearing impaired' : ''].filter(Boolean).join(' · ');
-    b.append(t, n, d);
-    b.onclick = async () => {
-      b.disabled = true; d.textContent = 'Downloading…';
-      const dr = await fetch(`/subs/download?fileId=${s.fileId}`).catch(() => null);
-      const dj = await dr?.json().catch(() => null);
-      b.disabled = false;
-      if (!dj || dj.error) { d.textContent = dj?.error || 'Download failed'; return; }
-      if (shareSubs(dj.name, dj.text)) d.textContent = 'Loaded for everyone' + (dj.remaining != null ? ` · ${dj.remaining} downloads left today` : '');
-    };
-    box.append(b);
-  }
+  if (open) updateSubUi();
 }
 
 $('#ccBtn').onclick = (e) => { e.stopPropagation(); setSubPanel($('#subPanel').hidden); };
 $('#subFileBtn').onclick = () => $('#subFile').click();
 $('#subFile').onchange = (e) => { loadSubFile(e.target.files[0]); e.target.value = ''; };
-$('#osGo').onclick = osSearch;
-$('#osQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); osSearch(); } });
 $('#subRemove').onclick = () => socket.emit('subs', null);
 $('#subShow').onchange = (e) => { subShow = e.target.checked; saveSubPrefs(); subShown = null; updateSubUi(); renderSubs(); };
 document.querySelectorAll('#subPanel [data-off]').forEach((b) => (b.onclick = () => { subOffset = Math.round((subOffset + +b.dataset.off) * 10) / 10; subShown = null; updateSubUi(); renderSubs(); }));
