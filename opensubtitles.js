@@ -41,15 +41,47 @@ async function ensureLogin() {
   if (data.user?.allowed_downloads != null && !quota) quota = { remaining: data.user.allowed_downloads, resetUtc: null };
 }
 
+// Lower-case words only, accents and punctuation gone: "Friend's Wedding" -> "friend s wedding".
+const norm = (t) => String(t || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// "My.Big.Fat.Greek.Wedding.2002.720p.BluRay.x264-SiNNERS" for the film "My Big Fat Greek Wedding" -> "720p BluRay x264-SiNNERS"
+function cleanRelease(release, film, year) {
+  let r = String(release || '');
+  const words = norm(film).split(' ').filter(Boolean);
+  if (words.length) r = r.replace(new RegExp('^[^a-z0-9]*' + words.map(esc).join('[^a-z0-9]*') + '[^a-z0-9]*', 'i'), '');
+  if (year) r = r.replace(new RegExp('^[\\s._\\-\\[\\(]*' + year + '[\\s._\\-\\]\\)]*'), '');
+  return r.replace(/\.(srt|sub|ass|vtt)$/i, '').replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// How well a film's title matches what was typed: 100 exact, 60 a longer title that starts with it (a sequel), less for loose overlap.
+function matchScore(qn, film, year, qYear) {
+  const t = norm(film);
+  let sc = 0;
+  if (!t) sc = 0;
+  else if (t === qn) sc = 100;
+  else if (t.startsWith(qn + ' ') || qn.startsWith(t + ' ')) sc = 60;
+  else {
+    const tw = new Set(t.split(' ')), qw = qn.split(' ');
+    const hit = qw.filter((w) => tw.has(w)).length;
+    sc = hit === qw.length ? 40 : Math.round((30 * hit) / Math.max(qw.length, tw.size));
+  }
+  if (qYear && year === qYear) sc += 20;
+  return sc;
+}
+
 function mapResult(s) {
   const a = s.attributes || {}, f = a.files?.[0], fd = a.feature_details || {};
   if (!f?.file_id) return null;
+  const film = String(fd.parent_title || fd.title || fd.movie_name || '').slice(0, 120);
   const ep = fd.season_number != null && fd.episode_number != null
-    ? ` S${String(fd.season_number).padStart(2, '0')}E${String(fd.episode_number).padStart(2, '0')}` : '';
+    ? `S${String(fd.season_number).padStart(2, '0')}E${String(fd.episode_number).padStart(2, '0')}` : '';
+  const year = Number(fd.year) || null;
+  const raw = String(a.release || f.file_name || '');
   return {
     fileId: f.file_id,
-    name: String(a.release || f.file_name || fd.title || 'subtitles').slice(0, 160),
-    title: String((fd.parent_title || fd.title || fd.movie_name || '') + ep + (fd.year ? ` (${fd.year})` : '')).trim().slice(0, 160),
+    film, ep, year,
+    release: cleanRelease(raw, film, year).slice(0, 140), // '' when the name was only the title
     lang: String(a.language || ''),
     downloads: a.download_count || 0,
     hi: !!a.hearing_impaired,
@@ -77,8 +109,19 @@ async function search(q, lang) {
     const { status, data } = await call('/subtitles?' + qs);
     if (status === 429) return { error: 'OpenSubtitles is busy. Try again in a few seconds' };
     if (status !== 200) return { error: `OpenSubtitles search failed (${status})` };
-    // keep OpenSubtitles' own order (best match first); only machine-translated ones move to the end
-    const results = (data.data || []).map(mapResult).filter(Boolean).sort((x, y) => x.ai - y.ai).slice(0, 30);
+    // Films that match the typed title best come first (then the more popular film); inside a film,
+    // people-made subtitles before machine-translated ones, then the most downloaded.
+    const qYear = Number((String(q).match(/\b(19|20)\d{2}\b/) || [])[0]) || null;
+    const qn = norm(query.replace(/\b(19|20)\d{2}\b/, ' ')) || norm(query);
+    const list = (data.data || []).map(mapResult).filter(Boolean);
+    const films = new Map();
+    for (const r of list) {
+      const key = `${norm(r.film)}|${r.year || ''}|${r.ep}`;
+      if (!films.has(key)) films.set(key, { score: matchScore(qn, r.film, r.year, qYear), total: 0, subs: [] });
+      const g = films.get(key); g.total += r.downloads; g.subs.push(r);
+    }
+    const results = [...films.values()].sort((x, y) => y.score - x.score || y.total - x.total)
+      .flatMap((g) => g.subs.sort((x, y) => x.ai - y.ai || y.downloads - x.downloads)).slice(0, 40);
     searchCache.set(cacheKey, { at: Date.now(), results });
     if (searchCache.size > 200) searchCache.delete(searchCache.keys().next().value);
     return { results, quota };

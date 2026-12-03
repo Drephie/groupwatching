@@ -58,7 +58,7 @@ button.tog.on { background: var(--tint); border-color: color-mix(in srgb, var(--
 @media (hover: hover) and (pointer: fine) { button.tog.on:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 24%, transparent); } }
 button.icon.tog { border-color: transparent; }
 /* maple (light) theme: darker accent text on tinted buttons (contrast) */
-[data-theme="maple"] button.tog.on, [data-theme="maple"] .pop [data-size].sel { color: #7a0a1c; }
+[data-theme="maple"] button.tog.on { color: #7a0a1c; }
 #copyLink.done { color: var(--accent2); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 
 input, select { height: 34px; font: 14px var(--ui); color: var(--text); background: var(--input); border: 1px solid var(--border2);
@@ -397,39 +397,74 @@ body.fs:not(.idle) #subs { bottom: calc(7% + 50px); }
   display: grid; gap: 10px; padding: 14px; background: var(--panel); color: var(--text); border: 1px solid var(--border2); border-radius: var(--r-lg);
   box-shadow: 0 20px 50px -10px #000c; scrollbar-width: thin; }
 body.fs .pop { bottom: 76px; }
+/* subtitle panel: what's on (shared) / find it / load a file / only-for-you settings */
 .pop .popHead { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .pop .popHead b { font-size: 14px; }
-#subName { color: var(--muted); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pop .row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.pop .row input:not([type=checkbox]) { flex: 1; min-width: 0; }
-.pop .lab { width: 52px; font-size: 12px; color: var(--muted); }
-.pop .hintTxt { font-size: 12px; color: var(--muted); }
-.pop .grow { flex: 1; }
+.pop .lab { font-size: 12px; color: var(--muted); }
 .pop .chk { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .pop .chk input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
-/* OpenSubtitles search inside the subtitle panel */
-#osBox { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+/* only the result list scrolls; the rest of the panel always fits */
+#subPanel { width: min(460px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 14px; padding: 16px; overflow: hidden; }
+#subPanel > * { flex: none; }
+#subPanel > #osBox { flex: 0 1 auto; min-height: 0; }
+#subNow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 10px 10px 12px;
+  background: var(--tint); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--r-lg); }
+#subNow[hidden] { display: none; }
+#subNow > svg.i { width: 20px; height: 20px; color: var(--accent2); }
+.subNowTxt { display: grid; gap: 2px; min-width: 0; }
+.subNowTxt b, .subNowTxt small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.subNowTxt b { font-size: 13.5px; font-weight: 600; }
+.subNowTxt small { font-size: 12px; color: var(--muted); }
+#subRemove { height: 28px; padding: 0 10px; font-size: 12.5px; }
+
+#osBox { display: flex; flex-direction: column; gap: 10px; }
+#osBox > * { flex: none; }
 #osBox[hidden] { display: none; }
-#osForm select { width: auto; max-width: 120px; flex: none; }
-#osResults { display: grid; gap: 2px; max-height: 232px; overflow-y: auto; scrollbar-width: thin; margin: 0 -4px; padding: 0 4px; }
+#osForm { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; }
+#osForm select { width: 118px; }
+#osBox > #osResults { flex: 0 1 auto; min-height: 110px; display: grid; align-content: start; gap: 1px; max-height: 300px; overflow-y: auto; scrollbar-width: thin; margin: 0 -6px; padding: 0 6px;
+  transition: opacity 150ms var(--ease); }
 #osResults:empty { display: none; }
-.osItem { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; width: 100%; min-width: 0; padding: 7px 10px; text-align: left; height: auto;
-  background: transparent; border: 1px solid transparent; border-radius: var(--r-sm); }
-.osItem:hover:not(:disabled) { background: var(--tint); }
-.osItem b { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 600; }
-.osItem small { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--muted); }
-.osItem.busy small { color: var(--text); }
-.osItem.sel { background: var(--tint); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.osItem.sel small { color: var(--accent2); }
-.osItem.bad small { color: var(--text); white-space: normal; }
-.osItem:disabled { opacity: .6; cursor: default; }
-.osItem.busy:disabled { opacity: 1; }
-.osMsg { margin: 4px 0; font-size: 13px; color: var(--muted); text-wrap: pretty; }
-#osNote { margin: 0; line-height: 1.45; }
+#osResults.loading { opacity: .55; }
+.osFilm { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 12px 8px 4px; }
+.osFilm:first-child { padding-top: 2px; }
+.osFilm b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 650; }
+.osFilm span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#osResults .osItem { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; width: 100%; height: 32px;
+  padding: 0 8px; text-align: left; font-weight: 400; background: transparent; border: 1px solid transparent; border-radius: var(--r-sm); }
+@media (hover: hover) and (pointer: fine) {
+  #osResults .osItem:hover:not(:disabled) { background: var(--btn); transform: none; }
+}
+#osResults .osItem:disabled { opacity: 1; cursor: default; }
+#osResults .osItem:disabled:not(.busy) { color: var(--muted); }
+.osItem .tick { width: 14px; height: 14px; color: var(--accent2); stroke-width: 2.4; visibility: hidden; }
+.osItem.sel .tick { visibility: visible; }
+.osItem.sel { background: var(--tint); }
+.osRel { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+.osRel.none { color: var(--muted); }
+.osTags { display: flex; gap: 4px; }
+.osTags:empty { display: none; }
+.osTags i { font: 600 10.5px/1 var(--ui); letter-spacing: .02em; padding: 3px 5px; border-radius: 4px; color: var(--muted); border: 1px solid var(--border2); }
+.osDl { min-width: 34px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.osItem.busy .osDl { color: var(--text); }
+.osMsg { margin: 6px 8px; font-size: 13px; color: var(--muted); text-wrap: pretty; }
+.osErr { margin: 2px 8px 6px 32px; color: var(--text); font-size: 12.5px; }
+#osNote { margin: 0; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
 #osNote a { color: inherit; text-underline-offset: 2px; }
-#osNote .osLeft { font-weight: 600; color: var(--text); }
-#subOffLbl { min-width: 48px; text-align: center; font: 12px var(--ui); font-variant-numeric: tabular-nums; }
-.pop [data-size].sel { background: var(--tint); color: var(--accent2); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+#osNote .osLeft { font-variant-numeric: tabular-nums; }
+
+.subFile { display: flex; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.subFile span { font-size: 12px; color: var(--muted); }
+.subMine { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border); }
+.subMineLbl { font-size: 12px; font-weight: 600; color: var(--muted); }
+.subMineRow { display: flex; align-items: center; gap: 18px; }
+.subCtl { display: flex; align-items: center; gap: 8px; }
+#subPanel .seg { grid-template-columns: 28px auto 28px; background: var(--input); }
+#subPanel .subCtl:nth-child(2) .seg { grid-template-columns: repeat(3, 28px); }
+#subPanel .seg button { height: 26px; padding: 0; font-size: 13px; }
+#subPanel .seg button.on { font-weight: 600; }
+#subOffLbl { display: grid; place-items: center; min-width: 46px; font: 500 12px var(--ui); font-variant-numeric: tabular-nums; }
+.subMineRow .chk { margin-left: auto; }
 #dropZone { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent);
   backdrop-filter: blur(4px); pointer-events: none; }
 #dropZone > div { display: grid; justify-items: center; gap: 8px; padding: 40px 56px; border: 2px dashed var(--accent); border-radius: var(--r-xl);

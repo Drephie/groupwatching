@@ -152,25 +152,35 @@
           <div id="overlayStatus"></div>
         </div>
         <!-- subtitles panel (CC button). Subtitles are shared with the whole room. -->
-        <div id="subPanel" class="pop" hidden>
-          <div class="popHead"><b>Subtitles</b><span id="subName"></span></div>
+        <div id="subPanel" class="pop" hidden role="dialog" aria-labelledby="subTitle">
+          <div class="popHead"><b id="subTitle">Subtitles</b></div>
+          <div id="subNow" hidden>
+            <svg class="i"><use href="#i-cc"/></svg>
+            <div class="subNowTxt"><b id="subName"></b><small id="subBy"></small></div>
+            <button id="subRemove" type="button" title="Remove for everyone">Remove</button>
+          </div>
           <div id="osBox" hidden>
-            <form id="osForm" class="row" role="search">
+            <form id="osForm" role="search">
               <input id="osQ" type="search" aria-label="Movie or show to search" placeholder="Movie or show, e.g. Severance s01e02" autocomplete="off" maxlength="120" />
               <select id="osLang" aria-label="Subtitle language"></select>
               <button type="submit" class="pri" id="osGo">Search</button>
             </form>
             <div id="osResults" aria-live="polite"></div>
-            <p id="osNote" class="hintTxt">Search finds subtitles on <a href="https://www.opensubtitles.com" target="_blank" rel="noopener">OpenSubtitles.com</a> and loads them for everyone.</p>
+            <p id="osNote"><span>From <a href="https://www.opensubtitles.com" target="_blank" rel="noopener">OpenSubtitles.com</a>, loads for everyone</span></p>
           </div>
-          <div class="row">
-            <button id="subFileBtn"><svg class="i"><use href="#i-upload"/></svg>Load .srt / .vtt</button>
-            <span class="hintTxt">or drop the file anywhere</span>
+          <div class="subFile">
+            <button id="subFileBtn" type="button"><svg class="i"><use href="#i-upload"/></svg>Load a file</button>
+            <span>.srt or .vtt, or drop it anywhere</span>
             <input type="file" id="subFile" accept=".srt,.vtt,.txt" hidden />
           </div>
-          <div class="row"><span class="lab">Timing</span><button data-off="-0.5" aria-label="Subtitles earlier">−0.5s</button><b id="subOffLbl">0.0s</b><button data-off="0.5" aria-label="Subtitles later">+0.5s</button></div>
-          <div class="row"><span class="lab">Size</span><button data-size="0.8">S</button><button data-size="1">M</button><button data-size="1.3">L</button></div>
-          <div class="row"><label class="chk"><input type="checkbox" id="subShow" checked /> Show for me</label><span class="grow"></span><button id="subRemove" disabled>Remove for everyone</button></div>
+          <div class="subMine" role="group" aria-labelledby="subMineLbl">
+            <span id="subMineLbl" class="subMineLbl">Only for you</span>
+            <div class="subMineRow">
+              <span class="subCtl"><span class="lab">Timing</span><span class="seg"><button data-off="-0.5" aria-label="Subtitles earlier" title="Earlier">−</button><b id="subOffLbl">0.0s</b><button data-off="0.5" aria-label="Subtitles later" title="Later">+</button></span></span>
+              <span class="subCtl"><span class="lab">Size</span><span class="seg"><button data-size="0.8" aria-label="Small">S</button><button data-size="1" aria-label="Medium">M</button><button data-size="1.3" aria-label="Large">L</button></span></span>
+              <label class="chk"><input type="checkbox" id="subShow" checked /> Show</label>
+            </div>
+          </div>
         </div>
         <div id="controls">
           <button id="playBtn" class="pri" aria-label="Play / pause"><svg class="i"><use href="#i-play"/></svg></button>

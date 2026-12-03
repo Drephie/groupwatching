@@ -199,10 +199,12 @@ io.on('connection', (socket) => {
   });
 
   // Subtitles for the whole room (text of an .srt / .vtt). null removes them.
-  const setSubs = (name, text, from = '') => {
-    room.subs = { name: String(name || 'subtitles').slice(0, 120), text, by: me() };
+  const oneLine = (t, n) => String(t || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+  // label/detail: a readable title and release line for subtitles found by search (a file upload has neither)
+  const setSubs = (name, text, from = '', label = '', detail = '', osId = null) => {
+    room.subs = { name: oneLine(name, 120) || 'subtitles', text, by: me(), label: oneLine(label, 120), detail: oneLine(detail, 160), osId };
     io.to(roomName).emit('subs', room.subs);
-    io.to(roomName).emit('chat', { system: true, text: `${me()} added subtitles${from}: ${room.subs.name}`, ts: Date.now() });
+    io.to(roomName).emit('chat', { system: true, text: `${me()} added subtitles${from}: ${room.subs.label || room.subs.name}`, ts: Date.now() });
   };
   socket.on('subs', (sub) => {
     if (!room) return;
@@ -223,14 +225,14 @@ io.on('connection', (socket) => {
     osSearchAt = Date.now();
     cb(await OS.search(q, lang));
   });
-  socket.on('os-get', async ({ fileId, name } = {}, cb) => {
+  socket.on('os-get', async ({ fileId, name, label, detail } = {}, cb) => {
     if (!room || typeof cb !== 'function') return;
     if (Date.now() - osGetAt < 4000) return cb({ error: 'Wait a few seconds between downloads' });
     osGetAt = Date.now();
     const r = await OS.download(fileId, name);
     if (r.error) return cb(r);
     if (!room) return;
-    setSubs(r.name, r.text, ' from OpenSubtitles');
+    setSubs(r.name, r.text, ' from OpenSubtitles', label, detail, Number(fileId));
     cb({ ok: true, quota: r.quota });
   });
 

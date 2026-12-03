@@ -606,8 +606,8 @@ const nameOf = (id) => users.find((u) => u.id === id)?.name || '…';
 const app = $('#app');
 const mainEl = $('#main');
 const DEFAULT_LAYOUT = () => ({
-  chat: { docked: true, dw: 0.24, x: 0.68, y: 0.06, w: 0.28, h: 0.6 },
-  cams: { dh: 0.24, ch: 0.5 }, // dh: bottom strip height; ch: share of the chat the cameras may use when they sit inside it
+  chat: { docked: true, dw: 0.2, x: 0.68, y: 0.06, w: 0.28, h: 0.6 }, // chat 20% and camera strip 17%: the video gets about 20% more room than at 24% / 24%
+  cams: { dh: 0.17, ch: 0.5 }, // dh: bottom strip height; ch: share of the chat the cameras may use when they sit inside it
   tiles: {}, // userId -> { x, y, w }  (only floating tiles)
   compact: false, // cameras inside the chat
 });
@@ -1642,13 +1642,18 @@ function renderSubs() {
 setInterval(renderSubs, 100);
 
 function updateSubUi() {
-  $('#subName').textContent = subMeta ? `${subMeta.name}${subMeta.by ? ' · added by ' + subMeta.by : ''}` : 'none loaded';
-  $('#subRemove').disabled = !subMeta;
+  $('#subNow').hidden = !subMeta;
+  if (subMeta) {
+    $('#subName').textContent = subMeta.label || subMeta.name;
+    $('#subName').title = subMeta.name;
+    $('#subBy').textContent = [subMeta.detail, subMeta.by && 'added by ' + subMeta.by].filter(Boolean).join(' · ');
+  }
   $('#ccBtn').classList.toggle('on', !!subMeta && subShow);
   $('#subOffLbl').textContent = (subOffset > 0 ? '+' : '') + subOffset.toFixed(1) + 's';
   $('#subShow').checked = subShow;
-  document.querySelectorAll('#subPanel [data-size]').forEach((b) => b.classList.toggle('sel', +b.dataset.size === subSize));
+  document.querySelectorAll('#subPanel [data-size]').forEach((b) => { const on = +b.dataset.size === subSize; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#subs').style.setProperty('--subSize', subSize);
+  osMark();
 }
 socket.on('subs', (s) => {
   subMeta = s; subCues = s ? parseSubs(s.text) : []; subOffset = 0; subShown = null;
@@ -1725,48 +1730,78 @@ function osQuota(q) {
   const el = $('#osNote');
   el.querySelector('.osLeft')?.remove();
   if (q?.remaining == null) return;
-  const s = document.createElement('b'); s.className = 'osLeft';
-  s.textContent = ` ${q.remaining} download${q.remaining === 1 ? '' : 's'} left today.`;
+  const s = document.createElement('span'); s.className = 'osLeft';
+  s.textContent = `${q.remaining} download${q.remaining === 1 ? '' : 's'} left today`;
   el.append(s);
 }
-let osReq = 0;
+// the row of the subtitles that are on now gets a tick
+function osMark() {
+  for (const b of osBox.querySelectorAll('.osItem')) {
+    const on = subMeta?.osId != null && +b.dataset.id === subMeta.osId;
+    b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on);
+  }
+}
+let osReq = 0, osLast = 0, osWait = null;
 function osSearch() {
   const q = osQ.value.trim();
   if (!q) { osQ.focus(); return; }
+  // the server takes one search a second; wait out the rest instead of failing
+  clearTimeout(osWait);
+  const gap = 1050 - (Date.now() - osLast);
+  if (gap > 0) { osWait = setTimeout(osSearch, gap); return; }
+  osLast = Date.now();
   const req = ++osReq;
-  osMsg('Searching…');
+  osBox.classList.add('loading'); $('#osGo').disabled = true;
+  if (!osBox.querySelector('.osItem')) osMsg('Searching…');
   socket.emit('os-search', { q, lang: osLang.value }, (r) => {
     if (req !== osReq) return;
+    osBox.classList.remove('loading'); $('#osGo').disabled = false;
     if (r.error) return osMsg(r.error);
     osQuota(r.quota);
     if (!r.results.length) return osMsg(`No ${osLangName(osLang.value)} subtitles for “${q}”. Try the original title, or another language.`);
     osBox.textContent = '';
+    let head = null;
     for (const it of r.results) {
+      const label = [it.film, it.ep].filter(Boolean).join(' ') + (it.year ? ` (${it.year})` : '');
+      if (label !== head) {
+        head = label;
+        const h = document.createElement('div'); h.className = 'osFilm';
+        const t = document.createElement('b'); t.textContent = [it.film, it.ep].filter(Boolean).join(' ') || 'Untitled';
+        h.append(t);
+        if (it.year) { const y = document.createElement('span'); y.textContent = it.year; h.append(y); }
+        osBox.append(h);
+      }
+      const detail = [it.release, it.lang !== osLang.value ? osLangName(it.lang) : ''].filter(Boolean).join(' · ');
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'osItem';
-      const n = document.createElement('b'); n.textContent = it.name;
-      const meta = document.createElement('small');
-      meta.textContent = [it.title && it.title !== it.name ? it.title : '', osLangName(it.lang), osCount(it.downloads) + ' downloads',
-        it.hi ? 'SDH' : '', it.ai ? 'machine-translated' : ''].filter(Boolean).join(' · ');
-      b.append(n, meta);
-      b.onclick = () => osGet(it, b);
+      b.type = 'button'; b.className = 'osItem'; b.dataset.id = it.fileId;
+      const tick = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); tick.setAttribute('class', 'i tick'); tick.setAttribute('viewBox', '0 0 24 24');
+      tick.innerHTML = '<path d="m5 12.5 4.5 4.5L19 7.5"/>';
+      const n = document.createElement('span'); n.className = 'osRel';
+      n.textContent = detail || 'No release name'; if (!detail) n.classList.add('none');
+      n.title = detail;
+      const tags = document.createElement('span'); tags.className = 'osTags';
+      if (it.hi) { const t = document.createElement('i'); t.textContent = 'SDH'; t.title = 'Includes sound descriptions for deaf and hard of hearing viewers'; tags.append(t); }
+      if (it.ai) { const t = document.createElement('i'); t.textContent = 'Machine'; t.title = 'Machine-translated'; tags.append(t); }
+      const dl = document.createElement('span'); dl.className = 'osDl'; dl.textContent = osCount(it.downloads); dl.title = `${it.downloads.toLocaleString()} downloads`;
+      b.append(tick, n, tags, dl);
+      b.onclick = () => osGet(it, b, label);
       osBox.append(b);
     }
+    osMark();
   });
 }
-function osGet(it, b) {
+function osGet(it, b, label) {
+  if (b.classList.contains('sel')) return; // already on
   const items = osBox.querySelectorAll('.osItem');
-  items.forEach((x) => (x.disabled = true));
+  items.forEach((x) => { x.disabled = true; x.classList.remove('bad'); });
   b.classList.add('busy');
-  b.querySelector('small').textContent = 'Loading for everyone…';
-  socket.emit('os-get', { fileId: it.fileId, name: it.name }, (r) => {
+  const dl = b.querySelector('.osDl'), was = dl.textContent;
+  dl.textContent = 'Loading…';
+  socket.emit('os-get', { fileId: it.fileId, name: it.release || label, label, detail: it.release || '' }, (r) => {
     items.forEach((x) => (x.disabled = false));
-    b.classList.remove('busy');
+    b.classList.remove('busy'); dl.textContent = was;
     osQuota(r.quota);
-    if (r.error) { b.querySelector('small').textContent = r.error; b.classList.add('bad'); return; }
-    items.forEach((x) => x.classList.remove('sel', 'bad'));
-    b.classList.add('sel');
-    b.querySelector('small').textContent = 'Loaded for everyone';
+    if (r.error) { b.classList.add('bad'); osBox.querySelector('.osErr')?.remove(); const p = document.createElement('p'); p.className = 'osMsg osErr'; p.textContent = r.error; b.after(p); }
   });
 }
 $('#osForm').onsubmit = (e) => { e.preventDefault(); osSearch(); };
