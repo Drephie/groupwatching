@@ -3,6 +3,7 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
+const moderation = require('./moderation');
 
 const PORT = process.env.PORT || 2828;
 const app = express();
@@ -33,6 +34,18 @@ app.get('/lan', (req, res) => {
   const nets = Object.values(require('os').networkInterfaces()).flat();
   const ip = nets.find((n) => n && n.family === 'IPv4' && !n.internal)?.address || null;
   res.json({ ip, httpsPort: +(process.env.HTTPS_PORT || 2843) });
+});
+moderation.mount(app, {
+  getRooms: () => [...rooms.entries()].map(([slug, r]) => ({ slug, title: roomMeta.get(slug)?.title || slug, people: r.users.size, media: r.media?.url || null })),
+  closeRoom: (slug) => {
+    const r = rooms.get(slug);
+    if (!r) return;
+    r.media = null; r.subs = null; r.playing = false;
+    io.to(slug).emit('room-closed');
+    io.in(slug).disconnectSockets(true);
+    rooms.delete(slug);
+    console.log('room closed by admin:', slug);
+  },
 });
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 3e6 }); // room-wide subtitle files travel over the socket
@@ -171,6 +184,7 @@ io.on('connection', (socket) => {
   socket.on('ping-time', (clientTime, cb) => cb({ clientTime, serverTime: Date.now() }));
 
   socket.on('join', ({ room: rn, name, avatar, custom, title, theme }, cb) => {
+    if (moderation.isRoomClosed(slugify(rn) || 'lobby')) return cb?.({ error: 'closed' });
     roomName = slugify(rn) || 'lobby';
     room = getRoom(roomName);
     // first one in (ever) names the room and picks its theme
@@ -206,8 +220,10 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('load', (media) => {
-    if (!room || !media?.url) return;
+  socket.on('load', (raw) => {
+    if (!room) return;
+    const { media, error } = moderation.checkLoad(raw);
+    if (error) return socket.emit('load-error', error);
     room.media = media;
     if (room.subs) { room.subs = null; io.to(roomName).emit('subs', null); } // new video, old subtitles don't fit
     room.playing = false;

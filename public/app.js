@@ -76,8 +76,8 @@ const ytPlayer = {
 let player = null;      // active player
 let loadedUrl = null;
 
-// Sites with DRM / no direct stream: play in each viewer's own tab via the groupwatching extension.
-const EXT_SITES = /(^|\.)(netflix\.com|disneyplus\.com|primevideo\.com|amazon\.[a-z.]+|max\.com|hbomax\.com|hulu\.com|crunchyroll\.com|paramountplus\.com|peacocktv\.com|tv\.apple\.com|nowtv\.[a-z.]+|raiplay\.it|mediasetinfinity\.mediaset\.it|dazn\.com|twitch\.tv)$/i;
+// Sites with DRM / no direct stream: play in each viewer's own tab via the groupwatching extension (list in sources.js).
+const EXT_SITES = GW_SOURCES.EXT_SITES;
 
 function parseUrl(raw, mode = 'auto') {
   const url = raw.trim();
@@ -176,8 +176,7 @@ window.addEventListener('message', (e) => {
       break;
     case 'detached': ext.status = null; ext.attachedUrl = null; updateExtPanel(); setStatus(m.reason || 'Video tab detached'); break;
     case 'error': setStatus(m.msg); break;
-    case 'load-ext': socket.emit('load', { type: 'ext', url: m.url }); break;      // from the extension popup
-    case 'load-url': socket.emit('load', parseUrl(m.url, 'page')); break;
+    case 'load-ext': loadMedia({ type: 'ext', url: m.url }); break;      // from the extension popup
   }
 });
 toExt({ type: 'hello' });
@@ -284,17 +283,72 @@ seekEl.onchange = () => { seeking = false; if (player) socket.emit('seek', seekE
 $('#vol').oninput = (e) => { fillRange(e.target); player?.setVolume(+e.target.value); };
 fillRange($('#vol'));
 
+// Loading a link: legal platforms go straight through. Any other link needs the viewer's
+// "I have the right to stream this" agreement first (asked once, remembered). The server checks again.
+const agreed = () => localStorage.getItem('gwAgreed') === '1';
+let pendingMedia = null;
+function loadMedia(media) {
+  if (!GW_SOURCES.hostOf(media.url)) return setStatus('Paste a full link starting with https://');
+  if (!GW_SOURCES.isTrusted(media.url) && !agreed()) { pendingMedia = media; openAgree(); return false; }
+  socket.emit('load', { ...media, agreed: agreed() });
+  return true;
+}
 function doLoad() {
   const raw = $('#urlIn').value;
   if (!raw.trim()) return;
-  socket.emit('load', parseUrl(raw, $('#modeSel').value));
-  $('#urlIn').value = '';
+  if (loadMedia(parseUrl(raw, $('#modeSel').value)) !== false) $('#urlIn').value = '';
 }
+function openAgree() {
+  $('#agreeChk').checked = false; $('#agreeOk').disabled = true;
+  $('#agreeDlg').showModal();
+}
+$('#agreeChk').onchange = (e) => { $('#agreeOk').disabled = !e.target.checked; };
+$('#agreeCancel').onclick = () => { pendingMedia = null; $('#agreeDlg').close(); };
+$('#agreeOk').onclick = () => {
+  if (!$('#agreeChk').checked) return;
+  localStorage.setItem('gwAgreed', '1');
+  $('#agreeDlg').close();
+  if (pendingMedia && loadMedia(pendingMedia)) $('#urlIn').value = '';
+  pendingMedia = null;
+};
+socket.on('load-error', (msg) => {
+  if (msg === 'agree-first') { localStorage.removeItem('gwAgreed'); return setStatus('Confirm you have the right to stream this link, then load it again.'); }
+  setStatus(msg); addMsg({ system: true, text: msg });
+});
+// Room closed by the moderators: everyone is sent back to the start screen.
+socket.on('room-closed', () => {
+  alert('This room was closed for breaking the groupwatching terms.');
+  location.href = '/';
+});
+
+// Report this room: reason + (optionally) the link playing now.
+function openReport() {
+  $('#settings').open && $('#settings').close();
+  $('#reportReason').value = ''; $('#reportMsg').textContent = '';
+  const url = roomState?.media?.url;
+  $('#reportUrlRow').hidden = !url; $('#reportUrl').textContent = url || ''; $('#reportIncl').checked = true;
+  $('#reportDlg').showModal();
+}
+$('#reportCancel').onclick = () => $('#reportDlg').close();
+$('#reportSend').onclick = async () => {
+  const reason = $('#reportReason').value.trim();
+  if (reason.length < 3) { $('#reportMsg').textContent = 'Say what is wrong.'; return $('#reportReason').focus(); }
+  $('#reportSend').disabled = true;
+  const r = await fetch('/report', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ room: roomSlug, url: $('#reportIncl').checked ? roomState?.media?.url || '' : '', reason }) }).catch(() => null);
+  const j = await r?.json().catch(() => null);
+  $('#reportSend').disabled = false;
+  if (r?.ok) { $('#reportMsg').textContent = 'Thanks, the report was sent.'; setTimeout(() => $('#reportDlg').close(), 1200); }
+  else $('#reportMsg').textContent = j?.error || 'Could not send. Try again later.';
+};
+document.querySelectorAll('.reportLink').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openReport(); }));
+fetch('/config').then((r) => r.json()).then((c) => document.querySelectorAll('.contactLink').forEach((a) => { a.href = 'mailto:' + c.contact; a.textContent = c.contact; })).catch(() => {});
 $('#loadBtn').onclick = doLoad;
 $('#urlIn').onkeydown = (e) => { if (e.key === 'Enter') doLoad(); };
 
 document.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  // typing somewhere (inputs, the report box) or inside an open dialog: keys belong to that, not the player
+  if (e.target.closest('input, textarea, select, [contenteditable], dialog')) return;
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   if (e.key === 'f') toggleFs();
 });
@@ -1108,7 +1162,8 @@ $('#joinForm').onsubmit = async (e) => {
   socket.connect();
   socket.once('connect', async () => {
     await syncClock();
-    socket.emit('join', { room, name, avatar: myAvatar, custom: avatarCustom, title, theme: joinTheme }, ({ id, state, layout: lay, avatar: given, meta }) => {
+    socket.emit('join', { room, name, avatar: myAvatar, custom: avatarCustom, title, theme: joinTheme }, ({ id, state, layout: lay, avatar: given, meta, error }) => {
+      if (error === 'closed') { alert('This room was closed for breaking the groupwatching terms.'); location.href = '/'; return; }
       if (given) myAvatar = cleanAvatar(given);
       applyMeta(meta);
       myId = id; if (lay) L = cleanLayout(lay); applyState(state, true); layout();
@@ -1126,7 +1181,8 @@ socket.on('build', (b) => {
   serverBuild = b;
 });
 socket.on('connect', () => {
-  if (myId) socket.emit('join', { room: roomSlug, name: $('#nameIn').value.trim(), avatar: myAvatar, custom: avatarCustom }, ({ id, state, layout: lay, avatar: given }) => {
+  if (myId) socket.emit('join', { room: roomSlug, name: $('#nameIn').value.trim(), avatar: myAvatar, custom: avatarCustom }, ({ id, state, layout: lay, avatar: given, error }) => {
+    if (error) return;
       if (given) myAvatar = cleanAvatar(given);
     myId = id; if (lay) L = cleanLayout(lay); applyState(state, true); layout();
     if (inCall) leaveCall();

@@ -5,3 +5,4 @@ opensubtitles.key
 .env.*
 .DS_Store
 *.zip
+data

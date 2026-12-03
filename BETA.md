@@ -22,6 +22,9 @@ The server is one Node process that keeps rooms in memory. Any host that runs `n
 4. Optional env vars (Environment tab):
    - `OPENSUBTITLES_API_KEY`: subtitle search (free key at opensubtitles.com → API consumers).
    - `TURN_URL`, `TURN_USER`, `TURN_PASS`: video call relay (step 4).
+   - `ADMIN_TOKEN`: a long random password (12+ characters). Turns on the admin page at `/admin`: reports, live rooms, close room, block link or site.
+   - `CONTACT_EMAIL`: shown in Terms and in the app. Default `hello@groupwatching.xyz`; set up free email forwarding for it at Porkbun (Domain → Email Forwarding).
+   - `BLOCKED_DOMAINS`: sites to always block, comma-separated. Blocks added on the admin page are lost on redeploy unless the host has a disk (`DATA_DIR`), so copy lasting ones here.
 5. Deploy. You get `https://groupwatching-xxxx.onrender.com`. Open it, check a room works.
 
 ## 3. Domain (10 min + DNS wait)
@@ -60,6 +63,13 @@ Only needed for DRM sites. Not on the Chrome Web Store yet.
    - [ ] Netflix through the extension (if testers have it)
    - [ ] Fullscreen layout, chat detach, moving cameras
 3. Collect bugs in one place (a shared note, or GitHub Issues). For each: what you did, what happened, browser + device.
+
+## Moderation
+
+- Legal platforms load directly. Any other link shows a one-time "I'll only load videos I have the right to stream" agreement, and the server refuses it without that agreement or if it's blocked.
+- Every room: ⚙ Settings → **Report this room**. Reports show up on `/admin` and in the server log.
+- On `/admin`: close a room (everyone is sent out, the room can't be reopened), block a link, block a whole site.
+- Terms: `/terms.html`. Before a public launch, have an IP / digital-services lawyer review it.
 
 ## Known limits
 

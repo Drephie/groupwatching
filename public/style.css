@@ -339,3 +339,21 @@ body.fs .pop { bottom: 76px; }
   .loadBox select { max-width: 96px; }
 }
 @media (max-height: 460px) { #cams .hint { display: none; } }
+
+/* ---------- agreement / report dialogs, legal footer ---------- */
+dialog.small { background: var(--panel); color: var(--text); border: 1px solid var(--border2); border-radius: var(--r-xl); padding: 24px;
+  width: min(440px, calc(100vw - 32px)); box-shadow: 0 30px 80px -20px #000c; }
+dialog.small::backdrop { background: #0009; backdrop-filter: blur(3px); }
+dialog.small h3 { margin: 0 0 12px; font-size: 17px; font-weight: 700; }
+dialog.small p { margin: 0 0 12px; color: var(--muted); line-height: 1.5; font-size: 13.5px; }
+dialog.small .chk { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; font-weight: 500; line-height: 1.4; cursor: pointer; margin: 4px 0; overflow-wrap: anywhere; }
+dialog.small .chk input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+dialog.small .chk code { font: 12px var(--mono); color: var(--muted); }
+dialog.small textarea { width: 100%; resize: vertical; font: 14px/1.4 var(--ui); color: var(--text); background: var(--input); border: 1px solid var(--border2);
+  border-radius: var(--r); padding: 8px 10px; margin-bottom: 8px; }
+dialog.small textarea:focus { outline: none; border-color: var(--accent); }
+dialog.small .note { margin: 4px 0 0; font-size: 12.5px; }
+dialog.small .note:empty { display: none; }
+dialog a, .legal a { color: var(--text); }
+.legal { margin: 0; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
+#settings .legal { margin-top: 0; }

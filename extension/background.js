@@ -12,7 +12,6 @@ const ready = chrome.storage.session.get('S').then((r) => { if (r.S) S = r.S; })
 const save = () => chrome.storage.session.set({ S });
 
 let frames = {}; // frameId -> { area, at } for frames in the video tab that have a <video>
-const streams = new Map(); // tabId -> [{ url, type }] media URLs seen in that tab
 
 async function trustList() {
   const { trust } = await chrome.storage.local.get('trust');
@@ -111,10 +110,9 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     // ---- popup ----
     if (m.kind === 'popup-info') {
       const trust = await trustList();
-      return reply({ hasRoom: S.roomTabId != null, attachedUrl: S.url, streams: streams.get(m.tabId) || [], trust });
+      return reply({ hasRoom: S.roomTabId != null, attachedUrl: S.url, trust });
     }
     if (m.kind === 'popup-watch-tab') { toRoom({ type: 'load-ext', url: m.url }); return reply({ ok: S.roomTabId != null }); }
-    if (m.kind === 'popup-send-stream') { toRoom({ type: 'load-url', url: m.url }); return reply({ ok: S.roomTabId != null }); }
     if (m.kind === 'popup-trust') {
       const trust = await trustList();
       if (!trust.includes(m.origin)) trust.push(m.origin);
@@ -127,25 +125,6 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   await ready;
-  streams.delete(tabId);
   if (tabId === S.videoTabId) { toRoom({ type: 'detached', reason: 'Video tab was closed' }); S.videoTabId = null; S.videoFrameId = null; S.url = null; save(); }
   if (tabId === S.roomTabId) { await detach(); S.roomTabId = null; save(); }
 });
-
-// ---- stream sniffing (for the popup's "send stream to groupwatching") ----
-const MEDIA_RE = /\.(m3u8|mpd|mp4|webm|m4v|mov)$/i;
-chrome.webRequest.onBeforeRequest.addListener(
-  (d) => {
-    if (d.tabId < 0) return;
-    let path;
-    try { path = new URL(d.url).pathname; } catch { return; }
-    const m = path.match(MEDIA_RE);
-    if (!m) return;
-    const list = streams.get(d.tabId) || [];
-    if (list.some((s) => s.url === d.url)) return;
-    list.unshift({ url: d.url, type: m[1].toLowerCase() });
-    streams.set(d.tabId, list.slice(0, 30));
-  },
-  { urls: ['<all_urls>'], types: ['media', 'xmlhttprequest', 'other'] }
-);
-chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url) streams.delete(tabId); });

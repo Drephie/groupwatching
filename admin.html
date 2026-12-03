@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Admin · groupwatching</title>
+  <style>
+    :root { color-scheme: dark; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: #0e0f11; color: #ececee; font: 14px/1.5 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; }
+    main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 60px; }
+    h1 { margin: 0 0 20px; font-size: 24px; }
+    h2 { font-size: 15px; margin: 28px 0 8px; color: #8b8f98; text-transform: uppercase; letter-spacing: .04em; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid #25272c; vertical-align: top; }
+    th { color: #8b8f98; font-weight: 500; font-size: 12px; }
+    td.u { word-break: break-all; font: 12px ui-monospace, Menlo, monospace; color: #c4c6cc; }
+    button { font: 500 12.5px system-ui; color: #ececee; background: #212328; border: 1px solid #33363d; border-radius: 7px; padding: 5px 10px; cursor: pointer; margin: 0 4px 4px 0; }
+    button:hover { background: #2b2e34; }
+    button.danger { background: #3a1517; border-color: #6b2a2d; }
+    input { font: 14px system-ui; color: #ececee; background: #1c1d21; border: 1px solid #33363d; border-radius: 7px; padding: 7px 10px; width: 320px; max-width: 100%; }
+    .muted { color: #8b8f98; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .chip { display: inline-flex; gap: 6px; align-items: center; background: #1c1d21; border: 1px solid #33363d; border-radius: 99px; padding: 2px 4px 2px 10px; margin: 0 6px 6px 0; font-size: 12.5px; }
+    .chip button { margin: 0; padding: 1px 7px; border-radius: 99px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>groupwatching admin</h1>
+  <div class="row" id="login">
+    <input id="tok" type="password" placeholder="Admin token" autocomplete="current-password" />
+    <button id="go">Open</button>
+    <span class="muted" id="err"></span>
+  </div>
+  <div id="panel" hidden>
+    <div class="row"><button id="refresh">Refresh</button><span class="muted" id="when"></span></div>
+
+    <h2>Live rooms</h2>
+    <table><thead><tr><th>Room</th><th>People</th><th>Playing</th><th></th></tr></thead><tbody id="rooms"></tbody></table>
+
+    <h2>Reports</h2>
+    <table><thead><tr><th>When</th><th>Room</th><th>Link</th><th>Reason</th><th></th></tr></thead><tbody id="reports"></tbody></table>
+
+    <h2>Blocked</h2>
+    <div class="row" style="margin-bottom:10px"><input id="blockIn" placeholder="Domain (pirate.example) or full link" /><button id="blockBtn">Block</button></div>
+    <div id="blocked"></div>
+  </div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+let token = sessionStorage.getItem('gwAdmin') || '';
+const api = async (path, body) => {
+  const r = await fetch('/admin/api' + path, { method: body ? 'POST' : 'GET', headers: { 'x-admin-token': token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { sessionStorage.removeItem('gwAdmin'); $('#panel').hidden = true; $('#login').hidden = false; $('#err').textContent = 'Wrong token'; throw new Error('401'); }
+  return r.json();
+};
+const td = (text, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = text ?? ''; return c; };
+const btn = (label, fn, danger) => { const b = document.createElement('button'); b.textContent = label; if (danger) b.className = 'danger'; b.onclick = fn; return b; };
+const host = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+const confirmDo = (msg, fn) => () => { if (confirm(msg)) fn().then(load); };
+
+async function load() {
+  const s = await api('/state');
+  $('#login').hidden = true; $('#panel').hidden = false; $('#when').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  const rooms = $('#rooms'); rooms.textContent = '';
+  if (!s.rooms.length) rooms.innerHTML = '<tr><td colspan="4" class="muted">No live rooms</td></tr>';
+  for (const r of s.rooms) {
+    const tr = document.createElement('tr');
+    const act = document.createElement('td');
+    act.append(btn('Close room', confirmDo(`Close "${r.title}" and kick everyone out?`, () => api('/close', { room: r.slug })), true));
+    if (r.media) act.append(btn('Block link', confirmDo('Block this link?', () => api('/block', { url: r.media }))), btn('Block site', confirmDo(`Block every link from ${host(r.media)}?`, () => api('/block', { domain: host(r.media) }))));
+    tr.append(td(`${r.title} (${r.slug})`), td(r.people), td(r.media || '–', 'u'), act);
+    rooms.append(tr);
+  }
+  const reps = $('#reports'); reps.textContent = '';
+  if (!s.reports.length) reps.innerHTML = '<tr><td colspan="5" class="muted">No reports</td></tr>';
+  for (const r of s.reports) {
+    const tr = document.createElement('tr');
+    const act = document.createElement('td');
+    if (r.room) act.append(btn('Close room', confirmDo(`Close room ${r.room}?`, () => api('/close', { room: r.room })), true));
+    if (r.url) act.append(btn('Block link', confirmDo('Block this link?', () => api('/block', { url: r.url }))), btn('Block site', confirmDo(`Block every link from ${host(r.url)}?`, () => api('/block', { domain: host(r.url) }))));
+    tr.append(td(new Date(r.at).toLocaleString()), td(r.room), td(r.url || '–', 'u'), td(r.reason), act);
+    reps.append(tr);
+  }
+  const bl = $('#blocked'); bl.textContent = '';
+  const chips = (list, key, label) => list.forEach((v) => { const c = document.createElement('span'); c.className = 'chip'; c.append(`${label}: ${v}`, btn('×', confirmDo(`Unblock ${v}?`, () => api('/unblock', { [key]: v })))); bl.append(c); });
+  chips(s.blocklist.domains, 'domain', 'site'); chips(s.blocklist.urls, 'url', 'link'); chips(s.blocklist.rooms, 'room', 'closed room');
+  if (!bl.childElementCount) bl.innerHTML = '<span class="muted">Nothing blocked</span>';
+}
+$('#go').onclick = () => { token = $('#tok').value.trim(); sessionStorage.setItem('gwAdmin', token); $('#err').textContent = ''; load().catch(() => {}); };
+$('#tok').onkeydown = (e) => { if (e.key === 'Enter') $('#go').click(); };
+$('#refresh').onclick = () => load().catch(() => {});
+$('#blockBtn').onclick = () => {
+  const v = $('#blockIn').value.trim(); if (!v) return;
+  api('/block', /^https?:\/\//.test(v) && new URL(v).pathname.length > 1 ? { url: v } : { domain: v }).then(() => { $('#blockIn').value = ''; load(); });
+};
+if (token) load().catch(() => {});
+</script>
+</body>
+</html>

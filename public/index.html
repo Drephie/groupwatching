@@ -46,6 +46,7 @@
       <label>Your name <input id="nameIn" required maxlength="32" autocomplete="nickname" /></label>
       <p class="note">You join the call with camera and mic <b>off</b>. Your browser may ask for camera and mic access now, so turning them on later takes one click.</p>
       <button type="submit" class="pri">Join room</button>
+      <p class="legal">groupwatching syncs videos. It doesn't host any. <a href="/terms.html" target="_blank">Terms</a> · <a class="contactLink" href="mailto:hello@groupwatching.xyz">Contact</a></p>
     </form>
   </div>
 
@@ -169,10 +170,31 @@
       <div><span>Eyes</span><button data-k="eyes" data-step="-1" aria-label="Previous eyes">‹</button><b id="av_eyes"></b><button data-k="eyes" data-step="1" aria-label="Next eyes">›</button></div>
     </div>
     <div class="avBtns"><button id="avRandom"><svg class="i"><use href="#i-dice"/></svg>Randomize</button><span></span><button id="avCancel">Cancel</button><button id="avSave" class="pri">Save</button></div>
+    <hr />
+    <p class="legal"><a href="/terms.html" target="_blank">Terms</a> · <a href="#" class="reportLink">Report this room</a> · <a class="contactLink" href="mailto:hello@groupwatching.xyz">Contact</a></p>
+  </dialog>
+
+  <!-- shown once, before the first link that isn't from a known legal platform -->
+  <dialog id="agreeDlg" class="small">
+    <h3>Before you load a link</h3>
+    <p>groupwatching keeps playback in sync. It doesn't host or provide any video.</p>
+    <p>Only play content you have the right to watch. Pirated content isn't allowed: rooms that play it get closed, and the links and sites get blocked. <a href="/terms.html" target="_blank">Terms</a></p>
+    <label class="chk"><input type="checkbox" id="agreeChk" /> I'll only load videos I have the right to stream</label>
+    <div class="avBtns"><span></span><button id="agreeCancel">Cancel</button><button id="agreeOk" class="pri" disabled>Load the link</button></div>
+  </dialog>
+
+  <dialog id="reportDlg" class="small">
+    <h3>Report this room</h3>
+    <p>Tell us what's wrong, for example pirated content or abuse. Reports are anonymous.</p>
+    <textarea id="reportReason" rows="4" maxlength="1000" placeholder="What's wrong?" aria-label="What's wrong"></textarea>
+    <label class="chk" id="reportUrlRow"><input type="checkbox" id="reportIncl" checked /> Include the link playing now: <code id="reportUrl"></code></label>
+    <p id="reportMsg" class="note"></p>
+    <div class="avBtns"><span></span><button id="reportCancel">Cancel</button><button id="reportSend" class="pri">Send report</button></div>
   </dialog>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+  <script src="sources.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

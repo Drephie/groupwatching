@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Terms · groupwatching</title>
+  <meta name="description" content="Terms of use for groupwatching: what the service does, what isn't allowed, and how to report a problem." />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" />
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #0e0f11; color: #ececee; font: 16px/1.65 -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+    main { max-width: 680px; margin: 0 auto; padding: 56px 24px 80px; }
+    .kicker { color: #8b8f98; font-size: 13px; }
+    h1 { font: 800 44px/1.05 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -.03em; margin: 6px 0 8px; }
+    h2 { font-size: 18px; margin: 36px 0 8px; }
+    p, li { color: #c4c6cc; }
+    ul { padding-left: 20px; }
+    a { color: #3ecf8e; }
+    .updated { color: #8b8f98; font-size: 14px; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="kicker" href="/">groupwatching</a>
+  <h1>Terms of use</h1>
+  <p class="updated">Last updated: 3 December 2026</p>
+
+  <h2>What groupwatching is</h2>
+  <p>groupwatching lets a group of people watch the same video at the same time, with chat and video call. It keeps everyone's play, pause and position in sync.</p>
+  <p><b>groupwatching does not host, store, upload or provide any video.</b> A video always comes from the place its link points to (for example YouTube, or a streaming service in your own browser tab with your own account) straight to each viewer's device.</p>
+
+  <h2>Your responsibility</h2>
+  <p>By using groupwatching you agree that:</p>
+  <ul>
+    <li>you only load and watch content you have the right to watch;</li>
+    <li>for subscription services, every viewer uses their own account and follows that service's rules;</li>
+    <li>you don't use groupwatching to share, stream or watch pirated or illegally obtained content;</li>
+    <li>you don't use the chat or calls to harass people or share illegal material.</li>
+  </ul>
+
+  <h2>What we do about misuse</h2>
+  <p>We don't watch what people play, and rooms are private to the people who have the link. When we learn about misuse, for example through a report, we may:</p>
+  <ul>
+    <li>close the room;</li>
+    <li>block the link or the whole website it comes from, so nobody can load it again.</li>
+  </ul>
+
+  <h2>Reporting a problem</h2>
+  <p>Inside a room: <b>⚙ Settings → Report this room</b>. Or email <a class="contactLink" href="mailto:hello@groupwatching.xyz">hello@groupwatching.xyz</a>. Rights holders: include the link and the room address, and we'll act quickly.</p>
+
+  <h2>Privacy, in short</h2>
+  <ul>
+    <li>No accounts. Your name and your character's look are only used inside the room.</li>
+    <li>Chat messages, room names and what's playing live in the server's memory while the room is in use. They aren't saved.</li>
+    <li>Video calls go directly between the people in the call when possible, otherwise through a relay. We don't record them.</li>
+    <li>Reports are stored with the reporter's IP address, to stop abuse of the report form.</li>
+  </ul>
+
+  <h2>No warranty</h2>
+  <p>groupwatching is provided as is, in beta. It may break, change or stop. We aren't responsible for content loaded by users or for the websites their links point to.</p>
+
+  <h2>Changes</h2>
+  <p>We may update these terms. The date at the top shows the latest version.</p>
+</main>
+<script>
+  fetch('/config').then((r) => r.json()).then((c) => document.querySelectorAll('.contactLink').forEach((a) => { a.href = 'mailto:' + c.contact; a.textContent = c.contact; })).catch(() => {});
+</script>
+</body>
+</html>

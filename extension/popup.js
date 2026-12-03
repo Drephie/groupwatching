@@ -13,19 +13,6 @@ const $ = (s) => document.querySelector(s);
     $('#watch').textContent = r.ok ? 'Sent to room ✓' : 'No room open';
   };
 
-  const ul = $('#streams');
-  if (!info.streams.length) ul.innerHTML = '<li class="muted">None yet. Start the video, then reopen this popup.</li>';
-  for (const s of info.streams) {
-    const li = document.createElement('li');
-    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = s.type;
-    const code = document.createElement('code'); code.textContent = s.url; code.title = s.url;
-    const b = document.createElement('button'); b.textContent = 'Send';
-    b.disabled = s.type === 'mpd'; // DASH not supported by the groupwatching player yet
-    b.onclick = async () => { const r = await chrome.runtime.sendMessage({ kind: 'popup-send-stream', url: s.url }); b.textContent = r.ok ? '✓' : 'No room'; };
-    li.append(tag, code, b);
-    ul.appendChild(li);
-  }
-
   // Offer to trust the current site if it's a groupwatching server not yet trusted.
   let origin = null;
   try { origin = new URL(tab.url).origin; } catch {}

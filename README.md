@@ -3,6 +3,7 @@
 Run: `npm install && npm start` → http://localhost:2828
 
 - Paste a YouTube link, a direct .mp4/.webm URL, or an .m3u8 (HLS) stream URL, then press Load.
+- Links from known legal platforms (YouTube, archive.org, Netflix, Disney+, Prime, ...) load right away. Any other link asks the person once to confirm they have the right to stream it (`public/sources.js`), and is checked against the blocklist.
 - Play / pause / seek sync for everyone. If anyone buffers, everyone else pauses until they catch up.
 - Chat, video/mic call (WebRTC mesh, STUN only).
 - Windowed layout: drag the dividers to resize chat and call panels.
@@ -18,7 +19,6 @@ Use:
 - Paste the episode link in groupwatching (Auto mode sends known streaming sites to the extension), or
 - On the video page, click the groupwatching extension icon → "Watch this tab together".
 - Each person's extension opens that link in their own tab (they need their own login). Play/pause/seek from groupwatching or from the site's own controls; both sync. Buffering in anyone's tab pauses the room.
-- The popup also lists direct streams (.m3u8/.mp4) found on the page: "Send" plays them inside the groupwatching player instead.
 - Only trusted groupwatching servers can control the extension (default: localhost:2828). On another server, use the popup's "Trust this site".
 
 Limits right now:
