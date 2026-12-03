@@ -82,13 +82,22 @@ input[type=range]:focus-visible { box-shadow: none; }
 input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--ring); }
 
 /* ---------- join ---------- */
-#join { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; overflow-y: auto;
-  background: radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%), var(--bg); }
-#joinForm { display: grid; gap: 16px; width: min(400px, 100%); padding: 32px; background: var(--panel); border: 1px solid var(--border);
+#join { position: fixed; inset: 0; display: grid; place-items: center; padding: 96px 24px 24px; overflow-y: auto;
+  background: radial-gradient(50% 45% at 50% 55%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%), var(--bg); }
+#joinForm { position: relative; display: grid; gap: 16px; width: min(440px, 100%); padding: 32px; background: var(--panel); border: 1px solid var(--border);
   border-radius: var(--r-xl); box-shadow: 0 24px 60px -20px #0008; }
 .joinHead { display: grid; gap: 6px; margin-bottom: 4px; }
 #joinLead { margin: 0; font-size: 14px; color: var(--muted); }
-#joinTitle { margin: 0; font: 400 44px/1.02 var(--display); letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
+#joinTitle { margin: 0; font: 400 40px/1.05 var(--display); letter-spacing: -.01em; overflow-wrap: break-word; text-wrap: balance; }
+/* three lil guys peeking over the card's top edge (behind it) */
+.joinGuys { position: absolute; z-index: -1; right: 28px; bottom: calc(100% - 22px); display: flex; align-items: flex-end; gap: 2px; pointer-events: none; }
+.joinGuys svg { width: 58px; height: auto; display: block; }
+.joinGuys svg:nth-child(2) { width: 66px; transform: translateY(-6px); }
+@media (prefers-reduced-motion: no-preference) {
+  .joinGuys svg { animation: peek 600ms cubic-bezier(.2, .9, .3, 1.2) both; }
+  .joinGuys svg:nth-child(2) { animation-delay: 90ms; } .joinGuys svg:nth-child(3) { animation-delay: 180ms; }
+}
+@keyframes peek { from { translate: 0 40px; } }
 #joinForm label { display: grid; gap: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
 #joinForm label input { font-size: 15px; height: 40px; }
 #joinForm .note { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
@@ -287,27 +296,23 @@ body.fs.idle { cursor: none; }
 .setFoot .note { flex: 1; margin: 0; font-size: 12.5px; color: var(--muted); }
 #settings .legal { padding: 0 24px 14px; }
 
-.guyGrid { display: grid; grid-template-columns: 220px 1fr; gap: 28px; align-items: start; }
-.guyStage { position: sticky; top: 0; display: grid; gap: 12px; }
+.guyMaker { display: grid; justify-items: center; gap: 16px; }
+.guyRig { display: grid; grid-template-columns: 1fr 230px 1fr; grid-template-rows: 1.1fr 1fr 1fr 1.3fr 1fr; column-gap: 14px; width: 100%; max-width: 620px; }
+.guyRig .guyCard { grid-column: 2; grid-row: 1 / -1; }
+.rigCell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rigCell.L { grid-column: 1; justify-content: flex-end; }
+.rigCell.R { grid-column: 3; }
+.rigArrow { width: 34px; height: 34px; flex: none; border-radius: 50%; border: 1px solid var(--border2); background: var(--panel2, var(--panel)); }
+@media (hover: hover) and (pointer: fine) { .rigArrow:hover { border-color: var(--accent); color: var(--accent); } }
+.rigLabel { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.rigValue { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.rigValue.chip::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 7px; vertical-align: -1px; border-radius: 50%; background: var(--chip); box-shadow: inset 0 0 0 1px #ffffff30; }
 .guyCard { border-radius: var(--r-lg); overflow: hidden; border: 2px solid var(--uc, var(--border2)); }
-#avPreview { aspect-ratio: 4 / 3.6; overflow: hidden; }
+#avPreview { aspect-ratio: 4 / 4.2; overflow: hidden; }
 #avPreview svg { width: 100%; height: 100%; display: block; }
 .guyCard .plate { display: flex; align-items: center; height: 26px; padding: 0 10px; background: var(--uc); color: #14101c; font-size: 12px; font-weight: 700;
   letter-spacing: .06em; text-transform: uppercase; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.guyParts { display: grid; gap: 18px; min-width: 0; }
-.part h2 { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.sws { display: flex; flex-wrap: wrap; gap: 8px; }
-/* colours are bowling balls (three finger holes); backgrounds are squares */
-.sws button.sw { position: relative; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: none; box-shadow: inset -3px -3px 0 #0002; }
-.balls button.sw::after { content: ''; position: absolute; left: 9px; top: 7px; width: 4px; height: 4px; border-radius: 50%; background: #0006;
-  box-shadow: 6px -1px 0 #0006, 3px 5px 0 #0006; }
-.sws.bgs button.sw { border-radius: 7px; box-shadow: inset 0 0 0 1px #ffffff26; }
-.sws button.sw.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (hover: hover) and (pointer: fine) { .sws button.sw:hover:not(.sel) { transform: translateY(-2px); } }
-.opts { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-.opts button { height: auto; aspect-ratio: 1; padding: 0; overflow: hidden; border: 1px solid var(--border2); border-radius: var(--r); background: none; }
-.opts button svg { width: 100%; height: 100%; display: block; }
-.opts button.sel { border-color: transparent; outline: 2px solid var(--accent); outline-offset: 1px; }
+.guyExtras { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; }
 
 .roomRow { display: grid; gap: 6px; margin-bottom: 16px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .roomRow input { height: 40px; font-size: 15px; }
@@ -317,7 +322,7 @@ body.fs.idle { cursor: none; }
 #setThemes .sw::after { width: 18px; height: 18px; }
 .avBtns { display: flex; gap: 8px; margin-top: 16px; }
 .avBtns span { flex: 1; }
-@media (max-width: 640px) { .guyGrid { grid-template-columns: 1fr; } .guyStage { position: static; max-width: 220px; margin: 0 auto; } }
+@media (max-width: 640px) { .guyRig { grid-template-columns: auto 160px auto; } .rigLabel, .rigValue { display: none; } }
 
 /* ---------- narrow screens (phones) ---------- */
 @media (max-width: 760px) {
@@ -329,7 +334,7 @@ body.fs.idle { cursor: none; }
   .barRight .lblTxt { display: none; }
   .volBox, #timeLabel { display: none; }
   #joinForm { padding: 24px; }
-  #joinTitle { font-size: 40px; }
+  #joinTitle { font-size: 34px; }
 }
 
 /* phone layout (set by app.js layout() when #main is narrow): chat sits under the video */

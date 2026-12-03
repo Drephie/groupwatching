@@ -837,6 +837,7 @@ function avatarSvg(a, view = 'full') {
   const pin = `<path d="${PIN}" fill="${body}"/>` +
     `<path d="M39.6 56.2h20.8l-.4 3H40zM40.2 61.6h19.6l.8 3H39.4z" fill="${paper}" opacity=".92"/>` +
     `<ellipse cx="41.5" cy="28" rx="3.2" ry="5.5" transform="rotate(28 41.5 28)" fill="#fff" opacity=".22"/>`;
+  if (view === 'peek') return `<svg viewBox="22 0 56 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${pin}${eyes}${mouth}${top}</svg>`; // no background, head and shoulders
   const box = view === 'head' ? '23 0 54 54' : '-6 -4 112 104';
   // The background rect is huge and overflow is visible, so it fills any tile shape around the figure.
   return `<svg viewBox="${box}" preserveAspectRatio="${view === 'head' ? 'xMidYMid' : 'xMidYMax'} meet" style="overflow:visible" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
@@ -1190,22 +1191,34 @@ $('#callBtn').onclick = () => (inCall ? leaveCall() : joinCall());
 
 // ---------------- settings: edit my lil guy ----------------
 let draftAvatar = null;
+// Each part has a row of ‹ › arrows around the lil guy, at the height of that part.
+const PARTS = [['acc', 'Hat'], ['eyes', 'Eyes'], ['mouth', 'Mouth'], ['body', 'Colour'], ['bg', 'Background']];
+const partValue = (k, i) => (k === 'body' || k === 'bg' ? `${i + 1} / ${AV[k].length}` : AV[k][i][0].toUpperCase() + AV[k][i].slice(1));
+{
+  const rig = $('#guyRig');
+  PARTS.forEach(([k, label], row) => {
+    for (const side of ['L', 'R']) {
+      const cell = document.createElement('div');
+      cell.className = 'rigCell ' + side; cell.style.gridRow = row + 1;
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'icon rigArrow'; btn.dataset.k = k; btn.dataset.step = side === 'L' ? -1 : 1;
+      btn.setAttribute('aria-label', `${side === 'L' ? 'Previous' : 'Next'} ${label.toLowerCase()}`);
+      btn.innerHTML = `<svg class="i"><use href="#i-${side === 'L' ? 'left' : 'right'}"/></svg>`;
+      const txt = document.createElement('span');
+      txt.className = side === 'L' ? 'rigLabel' : 'rigValue'; if (side === 'L') txt.textContent = label; else txt.id = 'rigV_' + k;
+      if (side === 'L') cell.append(txt, btn); else cell.append(btn, txt);
+      rig.appendChild(cell);
+    }
+  });
+}
 function renderSettings() {
   $('#avPreview').innerHTML = avatarSvg(draftAvatar);
-  const card = $('.guyCard'); card.style.setProperty('--uc', AV.body[draftAvatar.body]);
+  $('.guyCard').style.setProperty('--uc', AV.body[draftAvatar.body]);
   $('#avPlate').textContent = $('#nameIn').value.trim() || 'You';
-  for (const k of AV_KEYS) {
-    const box = $(`#av_${k}`); box.textContent = '';
-    AV[k].forEach((v, i) => {
-      const b = document.createElement('button');
-      const on = i === draftAvatar[k];
-      b.type = 'button'; b.dataset.k = k; b.dataset.pick = i;
-      b.className = (k === 'body' || k === 'bg' ? 'sw' : '') + (on ? ' sel' : '');
-      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on);
-      if (k === 'body' || k === 'bg') { b.style.background = v; b.setAttribute('aria-label', `${k === 'bg' ? 'Background' : 'Colour'} ${i + 1}`); }
-      else { b.innerHTML = avatarSvg({ ...draftAvatar, [k]: i }, 'head'); b.setAttribute('aria-label', v); b.title = v[0].toUpperCase() + v.slice(1); }
-      box.appendChild(b);
-    });
+  for (const [k] of PARTS) {
+    const v = $('#rigV_' + k); v.textContent = partValue(k, draftAvatar[k]);
+    if (k === 'body' || k === 'bg') v.style.setProperty('--chip', AV[k][draftAvatar[k]]); 
+    v.classList.toggle('chip', k === 'body' || k === 'bg');
   }
 }
 function setTab(which) {
@@ -1223,9 +1236,12 @@ $('#setClose').onclick = () => $('#settings').close();
 $('#settingsBtn').onclick = () => { draftAvatar = { ...myAvatar }; renderSettings(); setTab('guy'); $('#settings').showModal(); };
 $('#settings').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-k]'); if (!btn) return;
-  draftAvatar[btn.dataset.k] = +btn.dataset.pick; renderSettings();
-  $(`#av_${btn.dataset.k} button.sel`)?.focus();
+  const k = btn.dataset.k, n = AV[k].length;
+  draftAvatar[k] = (draftAvatar[k] + +btn.dataset.step + n) % n; renderSettings();
 });
+// three lil guys peeking over the join card
+$('#joinGuys').innerHTML = [{ body: 2, acc: 5, eyes: 1, mouth: 1 }, { body: 0, acc: 6, eyes: 0, mouth: 0 }, { body: 5, acc: 3, eyes: 3, mouth: 4 }]
+  .map((a) => avatarSvg({ bg: 0, ...a }, 'peek')).join('');
 $('#avRandom').onclick = () => { draftAvatar = randomAvatar(); renderSettings(); };
 $('#avSave').onclick = () => {
   myAvatar = cleanAvatar(draftAvatar);

@@ -59,6 +59,7 @@
   <!-- Join dialog: the click also unlocks autoplay for remote play commands -->
   <div id="join">
     <form id="joinForm">
+      <div class="joinGuys" id="joinGuys" aria-hidden="true"></div>
       <div class="joinHead">
         <p id="joinLead">Watch together</p>
         <h1 id="joinTitle">groupwatching</h1>
@@ -67,9 +68,9 @@
       <div id="roomInfo" class="note"></div>
       <div id="joinThemes" class="themePick" hidden></div>
       <label>Your name <input id="nameIn" required maxlength="32" autocomplete="nickname" /></label>
-      <p class="note">You join the call with camera and mic <b>off</b>. Your browser may ask for camera and mic access now, so turning them on later takes one click.</p>
+      <p class="note">You join with camera and mic <b>off</b>.</p>
       <button type="submit" class="pri">Join room</button>
-      <p class="legal">groupwatching syncs videos. It doesn't host any. <a href="/terms.html" target="_blank">Terms</a> · <a class="contactLink" href="mailto:hello@groupwatching.xyz">Contact</a></p>
+      <p class="legal">Syncs videos, hosts none. <a href="/terms.html" target="_blank">Terms</a> · <a href="mailto:hello@groupwatching.xyz">Contact</a></p>
     </form>
   </div>
 
@@ -214,18 +215,13 @@
       <button type="button" class="icon setClose" id="setClose" aria-label="Close settings"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <section class="setPane" id="paneGuy" role="tabpanel" aria-labelledby="tabGuy">
-      <div class="guyGrid">
-        <div class="guyStage">
+      <div class="guyMaker">
+        <div class="guyRig" id="guyRig">
           <div class="guyCard"><div id="avPreview"></div><div class="plate" id="avPlate"></div></div>
+        </div>
+        <div class="guyExtras">
           <button type="button" id="avRandom"><svg class="i"><use href="#i-dice"/></svg>Surprise me</button>
           <label class="chk"><input type="checkbox" id="mirrorChk" /> Mirror my camera <span class="chkNote">only how you see yourself</span></label>
-        </div>
-        <div class="guyParts">
-          <div class="part"><h2 id="hBody">Colour</h2><div class="sws balls" id="av_body" role="radiogroup" aria-labelledby="hBody"></div></div>
-          <div class="part"><h2 id="hBg">Background</h2><div class="sws bgs" id="av_bg" role="radiogroup" aria-labelledby="hBg"></div></div>
-          <div class="part"><h2 id="hAcc">Hat</h2><div class="opts" id="av_acc" role="radiogroup" aria-labelledby="hAcc"></div></div>
-          <div class="part"><h2 id="hEyes">Eyes</h2><div class="opts" id="av_eyes" role="radiogroup" aria-labelledby="hEyes"></div></div>
-          <div class="part"><h2 id="hMouth">Mouth</h2><div class="opts" id="av_mouth" role="radiogroup" aria-labelledby="hMouth"></div></div>
         </div>
       </div>
     </section>
