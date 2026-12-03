@@ -348,7 +348,7 @@ $('#urlIn').onkeydown = (e) => { if (e.key === 'Enter') doLoad(); };
 
 document.addEventListener('keydown', (e) => {
   // typing somewhere (inputs, the report box) or inside an open dialog: keys belong to that, not the player
-  if (e.target.closest('input, textarea, select, [contenteditable], dialog, #sudoku')) return;
+  if (e.target.closest('input, textarea, select, [contenteditable], dialog, #empty')) return;
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   if (e.key === 'f') toggleFs();
 });
@@ -1368,7 +1368,7 @@ $('#joinForm').onsubmit = async (e) => {
       applyMeta(meta);
       myId = id; if (lay) L = cleanLayout(lay); applyState(state, true); layout();
       joinCall(); // always in the call, camera + mic off
-      sdkFetch();
+      gamesFetch();
       if (perm === 'unavailable') addMsg({ system: true, text: 'Camera/mic need the https link on this device. You can still watch and chat.' });
       else if (perm !== 'granted' && perm !== 'mic-only') addMsg({ system: true, text: 'Camera/mic access was blocked. Allow it in the browser’s site settings to use them.' });
       else if (perm === 'mic-only') addMsg({ system: true, text: 'No camera found; mic only.' });
@@ -1388,7 +1388,7 @@ socket.on('connect', () => {
     myId = id; if (lay) L = cleanLayout(lay); applyState(state, true); layout();
     if (inCall) leaveCall();
     joinCall(); // back in the call after a reconnect (devices off)
-    sdkFetch();
+    gamesFetch();
   });
 });
 
@@ -1544,7 +1544,7 @@ socket.on('force-mute', () => { if (local.audio) { stopDevice('audio'); pushTrac
 // ======================================================================
 // Sudoku on the empty screen: one shared grid per room (the server keeps it and checks the answer)
 // ======================================================================
-const SDK = { givens: '', cells: {}, solved: false, sel: -1, others: new Map() };
+const SDK = { givens: '', cells: {}, solved: false, over: false, lives: 3, difficulty: 'medium', sel: -1, others: new Map() };
 const sdkGrid = $('#sdkGrid');
 for (let i = 0; i < 81; i++) {
   const c = document.createElement('div');
@@ -1553,26 +1553,26 @@ for (let i = 0; i < 81; i++) {
 }
 const pad = $('#sdkPad');
 for (let n = 1; n <= 9; n++) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.n = n; pad.appendChild(b); }
-{ const b = document.createElement('button'); b.type = 'button'; b.className = 'erase'; b.textContent = 'Erase'; b.dataset.n = 0; pad.appendChild(b); }
+const PIN_ICON = '<svg viewBox="22 14 56 92" aria-hidden="true"><path d="M50 18C61 18 68 26 68 37C68 45 63 50 60.5 55C59.5 58 59.6 61 61.5 64C70 72 78 82 78 104L22 104C22 82 30 72 38.5 64C40.4 61 40.5 58 39.5 55C37 50 32 45 32 37C32 26 39 18 50 18Z" fill="currentColor"/></svg>';
+let sdkPick = 'medium'; // difficulty chosen for the next puzzle
 
-function sdkFetch() { socket.emit('sdk-get', (st) => { if (st) { Object.assign(SDK, st); sdkRender(); } }); }
+function sdkFetch() { socket.emit('sdk-get', (st) => { if (st) { Object.assign(SDK, st); sdkPick = SDK.difficulty; sdkRender(); } }); }
 const valAt = (i) => (SDK.givens[i] !== '0' ? +SDK.givens[i] : SDK.cells[i]?.v || 0);
 const peers3 = (i, j) => { const r = (x) => (x / 9) | 0, c = (x) => x % 9, b = (x) => 3 * ((r(x) / 3) | 0) + ((c(x) / 3) | 0); return r(i) === r(j) || c(i) === c(j) || b(i) === b(j); };
 function sdkRender() {
-  $('#sudoku').hidden = !SDK.givens;
+  const box = $('#sudoku');
   if (!SDK.givens) return;
   const vals = [...Array(81).keys()].map(valAt);
   const selV = SDK.sel >= 0 ? vals[SDK.sel] : 0;
   const themAt = new Map(); for (const [uid, i] of SDK.others) if (i >= 0 && users.some((u) => u.id === uid)) themAt.set(i, colorOf(uid));
   sdkGrid.classList.toggle('solved', SDK.solved);
+  sdkGrid.classList.toggle('over', SDK.over);
   sdkGrid.querySelectorAll('.c').forEach((c, i) => {
     const v = vals[i], given = SDK.givens[i] !== '0';
-    c.textContent = v || '';
+    if (!c.classList.contains('flash')) c.textContent = v || '';
     c.classList.toggle('given', given);
     const own = SDK.cells[i];
     if (own && !given) c.style.setProperty('--uc', colorOf(own.uid) || 'var(--text)'); else c.style.removeProperty('--uc');
-    const bad = !!v && vals.some((w, j) => j !== i && w === v && peers3(i, j));
-    c.classList.toggle('bad', bad && !given);
     c.classList.toggle('sel', i === SDK.sel);
     c.classList.toggle('zone', SDK.sel >= 0 && i !== SDK.sel && peers3(i, SDK.sel));
     c.classList.toggle('same', !!selV && v === selV && i !== SDK.sel);
@@ -1580,32 +1580,200 @@ function sdkRender() {
     c.classList.toggle('them', !!them); if (them) c.style.setProperty('--them', them);
     c.setAttribute('aria-label', `Row ${((i / 9) | 0) + 1}, column ${(i % 9) + 1}: ${v || 'empty'}${given ? ' (given)' : ''}`);
   });
+  const lv = $('#sdkLives');
+  lv.classList.toggle('over', SDK.over);
+  lv.innerHTML = [0, 1, 2].map((k) => PIN_ICON.replace('<svg ', `<svg class="${k < SDK.lives ? '' : 'lost'}" style="color:var(--accent)" `)).join('');
+  lv.setAttribute('aria-label', `${SDK.lives} lives left`);
+  $('#sdkLevel').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.l === sdkPick));
   const filled = vals.filter(Boolean).length;
-  $('#sdkInfo').textContent = SDK.solved ? 'Solved together! Start another one?' : `Medium · ${81 - filled} left · everyone plays the same grid`;
+  $('#sdkInfo').textContent = SDK.solved ? 'Solved together! Start another one?' : SDK.over ? 'No lives left. Start a new one.' : `${SDK.difficulty} · ${81 - filled} left · a wrong number costs everyone a life`;
 }
 function sdkSelect(i) { SDK.sel = i; socket.emit('sdk-sel', i); sdkRender(); }
 function sdkPut(n) {
   const i = SDK.sel;
-  if (i < 0 || SDK.solved || SDK.givens[i] !== '0') return;
-  if (n) SDK.cells[i] = { v: n, uid: myId }; else delete SDK.cells[i];
-  socket.emit('sdk-set', { i, v: n });
-  sdkRender();
+  if (i < 0 || SDK.solved || SDK.over || SDK.givens[i] !== '0' || SDK.cells[i] || !n) return;
+  socket.emit('sdk-set', { i, v: n }); // the server decides: right stays, wrong costs a life
 }
 sdkGrid.addEventListener('pointerdown', (e) => { const c = e.target.closest('.c'); if (!c) return; sdkSelect(+c.dataset.i); sdkGrid.focus(); });
 pad.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { sdkPut(+b.dataset.n); sdkGrid.focus(); } });
 sdkGrid.addEventListener('keydown', (e) => {
   if (/^[1-9]$/.test(e.key)) { sdkPut(+e.key); e.preventDefault(); return; }
-  if (['Backspace', 'Delete', '0'].includes(e.key)) { sdkPut(0); e.preventDefault(); return; }
   const mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (mv) { e.preventDefault(); const i = SDK.sel < 0 ? 40 : SDK.sel; const n = i + mv; if (n >= 0 && n < 81 && !(Math.abs(mv) === 1 && ((n / 9) | 0) !== ((i / 9) | 0))) sdkSelect(n); }
 });
 sdkGrid.addEventListener('blur', () => { socket.emit('sdk-sel', -1); });
+$('#sdkLevel').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { sdkPick = b.dataset.l; sdkRender(); } });
 $('#sdkNew').onclick = () => {
   const progress = Object.keys(SDK.cells).length;
-  if (progress && !SDK.solved && !confirm('Start a new puzzle for everyone? This one is lost.')) return;
-  socket.emit('sdk-new');
+  if (progress && !SDK.solved && !SDK.over && !confirm('Start a new puzzle for everyone? This one is lost.')) return;
+  socket.emit('sdk-new', sdkPick);
 };
-socket.on('sdk', (st) => { Object.assign(SDK, st, { sel: -1 }); sdkRender(); });
-socket.on('sdk-cell', ({ i, v, uid }) => { if (v) SDK.cells[i] = { v, uid }; else delete SDK.cells[i]; sdkRender(); });
+socket.on('sdk', (st) => { Object.assign(SDK, st, { sel: -1 }); sdkPick = SDK.difficulty; sdkRender(); });
+socket.on('sdk-cell', ({ i, v, uid }) => { SDK.cells[i] = { v, uid }; sdkRender(); });
+socket.on('sdk-wrong', ({ i, v, lives, over }) => {
+  SDK.lives = lives; SDK.over = over;
+  const c = sdkGrid.children[i];
+  c.textContent = v; c.style.setProperty('--uc', '#ff6b6b'); c.classList.add('flash');
+  setTimeout(() => { c.classList.remove('flash'); sdkRender(); }, 700);
+  sdkRender();
+});
 socket.on('sdk-sel', ({ uid, i }) => { SDK.others.set(uid, i); sdkRender(); });
 socket.on('sdk-solved', () => { SDK.solved = true; sdkRender(); });
+
+// ======================================================================
+// Checkers: two seats, the server checks every move
+// ======================================================================
+const CKR = window.GW_CHECKERS;
+const CK = { board: [], turn: 'b', chain: null, seats: { b: null, r: null }, winner: null, last: null, sel: -1 };
+const ckBoard = $('#ckBoard');
+const mySide = () => (CK.seats.b === myId ? 'b' : CK.seats.r === myId ? 'r' : null);
+function ckFetch() { socket.emit('ck-get', (st) => { if (st) { Object.assign(CK, st); ckRender(); } }); }
+function ckRender() {
+  if (!CK.board.length) return;
+  const me = mySide(), flip = me === 'b'; // my pieces always at the bottom
+  const moves = me && CK.turn === me && !CK.winner ? CKR.legalMoves(CK.board, me, CK.chain) : [];
+  if (CK.chain != null) CK.sel = CK.chain;
+  ckBoard.innerHTML = '';
+  for (let k = 0; k < 64; k++) {
+    const i = flip ? 63 - k : k, r = (i / 8) | 0, c = i % 8, dark = (r + c) % 2 === 1;
+    const q = document.createElement('div');
+    q.className = 'q' + (dark ? ' d' : ''); q.dataset.i = i;
+    const p = CK.board[i];
+    if (p) {
+      const d = document.createElement('div');
+      d.className = 'p ' + CKR.owner(p); d.textContent = CKR.isKing(p) ? '♛' : '';
+      q.appendChild(d);
+      if (moves.some((m) => m.from === i)) q.classList.add('mine');
+    }
+    if (CK.last && (CK.last.to === i || CK.last.from === i)) q.classList.add('last');
+    if (i === CK.sel) q.classList.add('sel');
+    if (CK.sel >= 0 && moves.some((m) => m.from === CK.sel && m.to === i)) q.classList.add('hint');
+    ckBoard.appendChild(q);
+  }
+  for (const [side, el] of [['r', $('#ckSeatR')], ['b', $('#ckSeatB')]]) {
+    const uid = CK.seats[side], u = users.find((x) => x.id === uid);
+    el.classList.toggle('turn', CK.turn === side && !CK.winner);
+    el.innerHTML = `<div><span class="dot" style="background:${side === 'r' ? '#ff4d5e' : '#f1ead8'}"></span>${side === 'r' ? 'Red' : 'White'}: <b></b></div>`;
+    el.querySelector('b').textContent = uid ? (u?.name || 'Someone') : 'empty';
+    const btn = document.createElement('button'); btn.type = 'button';
+    if (!uid && !me) { btn.textContent = 'Sit here'; btn.onclick = () => socket.emit('ck-sit', side); el.appendChild(btn); }
+    else if (uid === myId) { btn.textContent = 'Stand up'; btn.onclick = () => socket.emit('ck-leave'); el.appendChild(btn); }
+  }
+  const seated = CK.seats.b && CK.seats.r;
+  $('#ckInfo').textContent = CK.winner ? `${CK.winner === 'r' ? 'Red' : 'White'} wins!` : !seated ? 'Two players needed. Everyone else watches.' : `${CK.turn === 'r' ? 'Red' : 'White'} to move${CK.chain != null ? ' (keep jumping)' : ''}`;
+}
+ckBoard.addEventListener('click', (e) => {
+  const q = e.target.closest('.q'); if (!q) return;
+  const i = +q.dataset.i, me = mySide();
+  if (!me || CK.turn !== me || CK.winner) return;
+  const moves = CKR.legalMoves(CK.board, me, CK.chain);
+  if (CK.sel >= 0 && moves.some((m) => m.from === CK.sel && m.to === i)) { socket.emit('ck-move', { from: CK.sel, to: i }); CK.sel = -1; return; }
+  CK.sel = moves.some((m) => m.from === i) ? i : -1; ckRender();
+});
+$('#ckNew').onclick = () => { if (!CK.winner && CK.seats.b && CK.seats.r && !confirm('Start over? This game is lost.')) return; socket.emit('ck-new'); };
+socket.on('ck', (st) => { Object.assign(CK, st); if (st.turn !== mySide() || st.winner) CK.sel = -1; ckRender(); });
+
+// ======================================================================
+// Tetris: everyone plays their own board, the room shares a scoreboard
+// ======================================================================
+const TT_SHAPES = { I: [[0,1],[1,1],[2,1],[3,1]], O: [[1,0],[2,0],[1,1],[2,1]], T: [[1,0],[0,1],[1,1],[2,1]], S: [[1,0],[2,0],[0,1],[1,1]], Z: [[0,0],[1,0],[1,1],[2,1]], J: [[0,0],[0,1],[1,1],[2,1]], L: [[2,0],[0,1],[1,1],[2,1]] };
+const TT_COLORS = { I: '#35c8ff', O: '#ffc53d', T: '#b06bff', S: '#4ade80', Z: '#ff4d5e', J: '#4d7cff', L: '#ff8a3d' };
+const ttCv = $('#ttCanvas'), ttX = ttCv.getContext('2d'), ttNx = $('#ttNext'), ttNxX = ttNx.getContext('2d');
+const ttDims = () => { const h = ttCv.clientHeight || 400; if (ttCv.height !== 440) { ttCv.width = 220; ttCv.height = 440; } return h; };
+const TT = { grid: [], cur: null, next: null, bag: [], score: 0, lines: 0, level: 1, playing: false, over: false, drop: 0, last: 0, sent: 0, board: {} };
+const ttBag = () => { if (!TT.bag.length) { TT.bag = Object.keys(TT_SHAPES); for (let i = 6; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [TT.bag[i], TT.bag[j]] = [TT.bag[j], TT.bag[i]]; } } return TT.bag.pop(); };
+const ttCells = (p) => p.cells.map(([x, y]) => [x + p.x, y + p.y]);
+const ttFits = (p) => ttCells(p).every(([x, y]) => x >= 0 && x < 10 && y < 20 && (y < 0 || !TT.grid[y][x]));
+function ttSpawn() {
+  const t = TT.next || ttBag(); TT.next = ttBag();
+  TT.cur = { t, cells: TT_SHAPES[t].map((c) => c.slice()), x: 3, y: -1 };
+  if (!ttFits(TT.cur)) { TT.over = true; TT.playing = false; ttSend(); ttUi(); }
+}
+function ttStart() {
+  TT.grid = Array.from({ length: 20 }, () => Array(10).fill('')); TT.bag = []; TT.next = null;
+  Object.assign(TT, { score: 0, lines: 0, level: 1, playing: true, over: false, drop: 0, last: performance.now() });
+  ttSpawn(); ttUi(); ttDraw(); ttSend(true); ttCv.focus();
+}
+function ttSend(force) { const now = performance.now(); if (!force && now - TT.sent < 800 && !TT.over) return; TT.sent = now; socket.emit('tt-score', { score: TT.score, lines: TT.lines, playing: TT.playing }); }
+function ttMove(dx, dy) { const p = { ...TT.cur, x: TT.cur.x + dx, y: TT.cur.y + dy }; if (ttFits(p)) { TT.cur = p; return true; } return false; }
+function ttRot() {
+  if (TT.cur.t === 'O') return;
+  const n = TT.cur.t === 'I' ? 3 : 2; // rotate inside the piece's own box
+  const cells = TT.cur.cells.map(([x, y]) => [n - y, x]);
+  for (const k of [0, -1, 1, -2, 2]) { const p = { ...TT.cur, cells, x: TT.cur.x + k }; if (ttFits(p)) { TT.cur = p; return; } }
+}
+function ttLock() {
+  for (const [x, y] of ttCells(TT.cur)) { if (y < 0) { TT.over = true; TT.playing = false; } else TT.grid[y][x] = TT.cur.t; }
+  const keep = TT.grid.filter((r) => r.some((c) => !c)), n = 20 - keep.length;
+  if (n) { TT.grid = [...Array.from({ length: n }, () => Array(10).fill('')), ...keep]; TT.lines += n; TT.score += [0, 100, 300, 500, 800][n] * TT.level; TT.level = 1 + ((TT.lines / 10) | 0); }
+  if (TT.over) { ttSend(true); ttUi(); return; }
+  ttSpawn(); ttSend();
+}
+function ttSlam() { let d = 0; while (ttMove(0, 1)) d++; TT.score += d * 2; ttLock(); }
+function ttTick(now) {
+  requestAnimationFrame(ttTick);
+  if (!TT.playing) return;
+  if (!$('#tetris').offsetParent || document.activeElement !== ttCv) { TT.last = now; return; } // frozen while hidden or not focused
+  const speed = Math.max(90, 800 - (TT.level - 1) * 70);
+  if (now - TT.last > speed) { TT.last = now; if (!ttMove(0, 1)) ttLock(); else TT.score += 0; }
+  ttDraw(); ttUi();
+}
+function ttBlock(g, x, y, s, col, ghost) { g.fillStyle = col; g.globalAlpha = ghost ? .2 : 1; g.fillRect(x * s + 1, y * s + 1, s - 2, s - 2); g.globalAlpha = 1; }
+function ttDraw() {
+  ttDims(); const s = 22;
+  ttX.clearRect(0, 0, 220, 440);
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 10; x++) { if (TT.grid[y]?.[x]) ttBlock(ttX, x, y, s, TT_COLORS[TT.grid[y][x]]); }
+  if (TT.cur && TT.playing) {
+    let g = TT.cur; while (ttFits({ ...g, y: g.y + 1 })) g = { ...g, y: g.y + 1 };
+    for (const [x, y] of ttCells(g)) ttBlock(ttX, x, y, s, TT_COLORS[TT.cur.t], true);
+    for (const [x, y] of ttCells(TT.cur)) ttBlock(ttX, x, y, s, TT_COLORS[TT.cur.t]);
+  }
+  ttNxX.clearRect(0, 0, 96, 64);
+  if (TT.next) for (const [x, y] of TT_SHAPES[TT.next]) ttBlock(ttNxX, x + (TT.next === 'I' ? 0 : .5), y + .5, 20, TT_COLORS[TT.next]);
+}
+function ttUi() {
+  $('#ttOver').hidden = TT.playing && document.activeElement === ttCv;
+  if (!$('#ttOver').hidden) {
+    const paused = TT.playing;
+    $('#ttPlay').textContent = paused ? 'Resume' : TT.over ? 'Play again' : 'Play';
+  }
+  $('#ttStats').textContent = `Score ${TT.score}\nLines ${TT.lines} · Level ${TT.level}`;
+}
+ttCv.addEventListener('keydown', (e) => {
+  if (!TT.playing) return;
+  const k = e.key;
+  if (k === 'ArrowLeft') ttMove(-1, 0); else if (k === 'ArrowRight') ttMove(1, 0);
+  else if (k === 'ArrowDown') { if (ttMove(0, 1)) TT.score += 1; else ttLock(); TT.last = performance.now(); }
+  else if (k === 'ArrowUp') ttRot(); else if (k === ' ') ttSlam(); else return;
+  e.preventDefault(); ttDraw(); ttUi();
+});
+$('#ttPlay').onclick = () => { if (TT.playing) { ttCv.focus(); } else ttStart(); };
+ttCv.addEventListener('blur', () => setTimeout(ttUi, 0));
+setInterval(() => { if (!$('#checkers').hidden) ckRender(); }, 3000);
+ttCv.addEventListener('focus', ttUi);
+function ttScores() {
+  const rows = Object.entries(TT.board).map(([id, v]) => [id, v]).filter(([id]) => users.some((u) => u.id === id)).sort((a, b) => b[1].best - a[1].best);
+  const box = $('#ttBoard'); box.innerHTML = '';
+  for (const [id, v] of rows.slice(0, 6)) {
+    const d = document.createElement('div'), i = document.createElement('i'), n = document.createElement('em'), sc = document.createElement('span');
+    i.style.background = colorOf(id) || '#888'; n.style.fontStyle = 'normal'; n.textContent = users.find((u) => u.id === id)?.name || '?'; sc.textContent = v.best > v.score ? `${v.score} (best ${v.best})` : `${v.score}`;
+    d.append(i, n, sc); box.appendChild(d);
+  }
+}
+socket.on('tt', (b) => { TT.board = b; ttScores(); });
+function ttFetch() { socket.emit('tt-get', (b) => { if (b) { TT.board = b; ttScores(); } }); }
+setInterval(() => { if (TT.score !== TT.sentScore) { TT.sentScore = TT.score; socket.emit('tt-score', { score: TT.score, lines: TT.lines, playing: TT.playing }); } }, 1500); // scoreboard catch-up
+requestAnimationFrame(ttTick);
+TT.grid = Array.from({ length: 20 }, () => Array(10).fill(''));
+
+// ---- game tabs
+let gameTab = localStorage.getItem('gwGame') || 'sudoku';
+function setGame(g) {
+  gameTab = g; localStorage.setItem('gwGame', g);
+  for (const b of $('#gameTabs').children) b.setAttribute('aria-selected', String(b.dataset.g === g));
+  for (const id of ['sudoku', 'checkers', 'tetris']) $('#' + id).hidden = id !== g;
+  if (g !== 'tetris' && TT.playing) { /* freezes by itself while hidden */ }
+  if (g === 'sudoku') sdkRender(); else if (g === 'checkers') ckRender(); else ttUi();
+}
+$('#gameTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setGame(b.dataset.g); });
+function gamesFetch() { sdkFetch(); ckFetch(); ttFetch(); setGame(gameTab); }

@@ -1,7 +1,8 @@
 // Sudoku for the empty screen: one shared puzzle per room, medium difficulty.
 // A grid is an 81-character string, '0' = empty. Every puzzle has exactly one solution.
 
-const GIVENS = 32; // medium: about 32 numbers shown
+// numbers shown at the start, per difficulty
+const GIVENS = { easy: 40, medium: 32, hard: 26 };
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const box = (i) => 3 * ((i / 27) | 0) + (((i % 9) / 3) | 0);
@@ -54,13 +55,14 @@ function fullGrid() {
   return g;
 }
 
-/** A new medium puzzle: { givens, solution } as 81-char strings. */
-function newPuzzle() {
+/** A new puzzle: { givens, solution } as 81-char strings. difficulty: easy | medium | hard. */
+function newPuzzle(difficulty = 'medium') {
+  const target = GIVENS[difficulty] || GIVENS.medium;
   const sol = fullGrid();
   const g = sol.slice();
   let shown = 81;
   for (const i of shuffle([...Array(81).keys()])) {
-    if (shown <= GIVENS) break;
+    if (shown <= target) break;
     const keep = g[i];
     g[i] = 0;
     if (solve(g.slice(), 2) !== 1) g[i] = keep; else shown--;
@@ -68,4 +70,4 @@ function newPuzzle() {
   return { givens: g.join(''), solution: sol.join('') };
 }
 
-module.exports = { newPuzzle };
+module.exports = { newPuzzle, LEVELS: Object.keys(GIVENS) };

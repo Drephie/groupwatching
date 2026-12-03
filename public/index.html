@@ -104,13 +104,34 @@
           <video id="video" playsinline preload="auto"></video>
           <div id="ytHolder"><div id="yt"></div></div>
           <div id="empty">
-            <div class="emptyHead"><b>Nothing playing yet</b><span>Paste a link above. Meanwhile, solve this one together.</span></div>
-            <div id="sudoku" hidden>
+            <div class="emptyHead"><b>Nothing playing yet</b><span>Paste a link above. Meanwhile, play something together.</span></div>
+            <div id="gameTabs" role="tablist" aria-label="Games"><button type="button" role="tab" data-g="sudoku" aria-selected="true">Sudoku</button><button type="button" role="tab" data-g="checkers" aria-selected="false">Checkers</button><button type="button" role="tab" data-g="tetris" aria-selected="false">Tetris</button></div>
+            <div id="sudoku" class="game" hidden>
               <div class="sdkGrid" id="sdkGrid" tabindex="0" role="grid" aria-label="Shared sudoku: pick a cell, then type a number"></div>
               <div class="sdkSide">
+                <div class="sdkLives" id="sdkLives" aria-live="polite"></div>
                 <div class="sdkPad" id="sdkPad"></div>
+                <div class="seg" id="sdkLevel" role="group" aria-label="Difficulty"><button type="button" data-l="easy">Easy</button><button type="button" data-l="medium">Medium</button><button type="button" data-l="hard">Hard</button></div>
                 <button type="button" id="sdkNew">New puzzle</button>
-                <p class="sdkInfo" id="sdkInfo">Medium · everyone plays the same grid</p>
+                <p class="sdkInfo" id="sdkInfo"></p>
+              </div>
+            </div>
+            <div id="checkers" class="game" hidden>
+              <div class="ckBoard" id="ckBoard" role="grid" aria-label="Checkers board"></div>
+              <div class="sdkSide">
+                <div class="ckSeat" id="ckSeatR"></div>
+                <div class="ckSeat" id="ckSeatB"></div>
+                <button type="button" id="ckNew">New game</button>
+                <p class="sdkInfo" id="ckInfo"></p>
+              </div>
+            </div>
+            <div id="tetris" class="game" hidden>
+              <div class="ttWrap"><canvas id="ttCanvas" tabindex="0" aria-label="Tetris: arrows move, up rotates, space drops"></canvas><div class="ttOver" id="ttOver"><button type="button" id="ttPlay" class="pri">Play</button></div></div>
+              <div class="sdkSide">
+                <canvas id="ttNext" width="96" height="64" aria-label="Next piece"></canvas>
+                <p class="sdkInfo" id="ttStats"></p>
+                <div class="ttBoard" id="ttBoard"></div>
+                <p class="sdkInfo">← → move · ↑ turn · ↓ drop · space slam</p>
               </div>
             </div>
           </div>
@@ -240,6 +261,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
   <script src="sources.js"></script>
+  <script src="checkers.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

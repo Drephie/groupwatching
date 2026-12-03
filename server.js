@@ -5,7 +5,8 @@ const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 const moderation = require('./moderation');
-const { newPuzzle } = require('./sudoku');
+const { newPuzzle, LEVELS } = require('./sudoku');
+const CK = require('./public/checkers.js');
 const { ogImage } = require('./og');
 
 const PORT = process.env.PORT || 2828;
@@ -295,32 +296,90 @@ io.on('connection', (socket) => {
     io.to(roomName).emit('chat', { system: true, text: `${me()} muted ${u.name}`, ts: Date.now() });
   });
 
-  // Sudoku on the empty screen: one shared puzzle per room. Anyone can fill or clear a cell (not the given numbers).
+  // ---------------- games on the empty screen ----------------
+  // Sudoku: one shared puzzle per room. A right number stays; a wrong one costs the room one of its 3 lives.
+  const SDK_LIVES = 3;
+  const freshSdk = (difficulty = 'medium') => ({ ...newPuzzle(difficulty), difficulty, cells: {}, lives: SDK_LIVES, solved: false, over: false });
   const sdkState = () => {
-    room.sdk ||= { ...newPuzzle(), cells: {}, solved: false };
-    const { givens, cells, solved } = room.sdk;
-    return { givens, cells, solved };
+    room.sdk ||= freshSdk();
+    const { givens, cells, solved, over, lives, difficulty } = room.sdk;
+    return { givens, cells, solved, over, lives, difficulty };
   };
   socket.on('sdk-get', (cb) => { if (room) cb?.(sdkState()); });
   socket.on('sdk-set', ({ i, v } = {}) => {
-    if (!room || !Number.isInteger(i) || i < 0 || i > 80 || !Number.isInteger(v) || v < 0 || v > 9) return;
-    const s = room.sdk; if (!s || s.solved || s.givens[i] !== '0') return;
-    if (v) s.cells[i] = { v, uid: socket.id }; else delete s.cells[i];
+    if (!room || !Number.isInteger(i) || i < 0 || i > 80 || !Number.isInteger(v) || v < 1 || v > 9) return;
+    const s = room.sdk; if (!s || s.solved || s.over || s.givens[i] !== '0' || s.cells[i]) return;
+    if (+s.solution[i] !== v) {
+      s.lives--;
+      if (s.lives <= 0) s.over = true;
+      io.to(roomName).emit('sdk-wrong', { i, v, uid: socket.id, lives: s.lives, over: s.over });
+      io.to(roomName).emit('chat', { system: true, text: s.over ? `${me()} used the last life. Sudoku over.` : `${me()} lost a life (${s.lives} left)`, ts: Date.now() });
+      return;
+    }
+    s.cells[i] = { v, uid: socket.id };
     io.to(roomName).emit('sdk-cell', { i, v, uid: socket.id });
-    const full = [...s.givens].every((g, k) => g !== '0' || s.cells[k]);
-    if (full && [...s.solution].every((n, k) => s.givens[k] !== '0' || +n === s.cells[k].v)) {
+    if ([...s.givens].every((g, k) => g !== '0' || s.cells[k])) {
       s.solved = true;
       io.to(roomName).emit('sdk-solved');
-      io.to(roomName).emit('chat', { system: true, text: 'Sudoku solved together!', ts: Date.now() });
+      io.to(roomName).emit('chat', { system: true, text: `Sudoku solved together (${s.difficulty})!`, ts: Date.now() });
     }
   });
   socket.on('sdk-sel', (i) => { if (room && Number.isInteger(i) && i >= -1 && i <= 80) socket.to(roomName).emit('sdk-sel', { uid: socket.id, i }); });
-  socket.on('sdk-new', () => {
+  socket.on('sdk-new', (difficulty) => {
     if (!room) return;
-    room.sdk = { ...newPuzzle(), cells: {}, solved: false };
+    room.sdk = freshSdk(LEVELS.includes(difficulty) ? difficulty : 'medium');
     io.to(roomName).emit('sdk', sdkState());
-    io.to(roomName).emit('chat', { system: true, text: `${me()} started a new sudoku`, ts: Date.now() });
+    io.to(roomName).emit('chat', { system: true, text: `${me()} started a new ${room.sdk.difficulty} sudoku`, ts: Date.now() });
   });
+
+  // Checkers: two seats (dark moves first), everyone else watches. The server checks every move.
+  const ckState = () => (room.ck ||= { board: CK.initial(), turn: 'b', chain: null, seats: { b: null, r: null }, winner: null, last: null });
+  const ckSend = () => io.to(roomName).emit('ck', ckState());
+  socket.on('ck-get', (cb) => { if (room) cb?.(ckState()); });
+  socket.on('ck-sit', (side) => {
+    if (!room || !['b', 'r'].includes(side)) return;
+    const s = ckState();
+    if (s.seats[side]) return;
+    for (const k of ['b', 'r']) if (s.seats[k] === socket.id) s.seats[k] = null; // one seat each
+    s.seats[side] = socket.id;
+    ckSend();
+  });
+  socket.on('ck-leave', () => {
+    if (!room?.ck) return;
+    for (const k of ['b', 'r']) if (room.ck.seats[k] === socket.id) room.ck.seats[k] = null;
+    ckSend();
+  });
+  socket.on('ck-move', ({ from, to } = {}) => {
+    const s = room?.ck; if (!s || s.winner || s.seats[s.turn] !== socket.id) return;
+    const mv = CK.legalMoves(s.board, s.turn, s.chain).find((m) => m.from === from && m.to === to);
+    if (!mv) return;
+    const res = CK.apply(s.board, mv);
+    s.board = res.board; s.last = { from, to };
+    if (res.again) s.chain = to;
+    else {
+      s.chain = null;
+      const next = s.turn === 'b' ? 'r' : 'b';
+      if (!CK.legalMoves(s.board, next).length) s.winner = s.turn; else s.turn = next;
+    }
+    ckSend();
+    if (s.winner) io.to(roomName).emit('chat', { system: true, text: `${me()} won at checkers!`, ts: Date.now() });
+  });
+  socket.on('ck-new', () => {
+    if (!room) return;
+    const seats = room.ck?.seats || { b: null, r: null };
+    room.ck = { board: CK.initial(), turn: 'b', chain: null, seats, winner: null, last: null };
+    ckSend();
+  });
+
+  // Tetris: everyone plays their own board; the room keeps a scoreboard.
+  socket.on('tt-score', ({ score, lines, playing } = {}) => {
+    if (!room || !Number.isInteger(score) || score < 0 || score > 1e8) return;
+    room.tt ||= {};
+    const cur = room.tt[socket.id] || { best: 0 };
+    room.tt[socket.id] = { score, lines: Number.isInteger(lines) ? lines : 0, playing: !!playing, best: Math.max(cur.best, score) };
+    io.to(roomName).emit('tt', room.tt);
+  });
+  socket.on('tt-get', (cb) => { if (room) cb?.(room.tt || {}); });
 
   // Rename the room / change its theme: applies to everyone in it.
   socket.on('meta', (m = {}) => {
@@ -365,6 +424,8 @@ io.on('connection', (socket) => {
     const wasHeld = isHeld(room);
     room.buffering.delete(socket.id);
     room.users.delete(socket.id);
+    if (room.ck) { let freed = false; for (const k of ['b', 'r']) if (room.ck.seats[k] === socket.id) { room.ck.seats[k] = null; freed = true; } if (freed) io.to(roomName).emit('ck', room.ck); }
+    if (room.tt?.[socket.id]) { delete room.tt[socket.id]; io.to(roomName).emit('tt', room.tt); }
     socket.to(roomName).emit('rtc-left', socket.id);
     io.to(roomName).emit('chat', { system: true, text: `${name} left`, ts: Date.now() });
     broadcastUsers(roomName, room);

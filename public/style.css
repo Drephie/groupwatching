@@ -463,7 +463,8 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 
 /* ---------- sudoku on the empty screen: one shared grid for the room ---------- */
 #playerBox { container-type: size; }
-#sudoku { display: flex; gap: 20px; align-items: center; pointer-events: auto; color: #eef2fb; }
+#empty .game { display: flex; gap: 20px; align-items: center; pointer-events: auto; color: #eef2fb; }
+#empty .game[hidden] { display: none; }
 .sdkGrid { --s: min(400px, calc(100cqh - 150px)); width: var(--s); height: var(--s); display: grid; grid-template-columns: repeat(9, 1fr);
   background: var(--panel); border: 2px solid var(--border2); border-radius: var(--r); overflow: hidden; outline: none; }
 .sdkGrid:focus-visible { box-shadow: var(--ring); }
@@ -484,7 +485,46 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 .sdkSide { display: grid; gap: 10px; width: 150px; }
 .sdkPad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .sdkPad button { height: 40px; padding: 0; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.sdkPad button.erase { grid-column: span 3; font-size: 13px; height: 32px; }
 .sdkInfo { margin: 0; font-size: 12px; line-height: 1.4; color: #95a2c0; text-align: left; }
-@container (max-height: 380px) { #sudoku .sdkSide { display: none; } .emptyHead span { display: none; } }
-@container (max-height: 230px) { #sudoku { display: none; } }
+@container (max-height: 380px) { #empty .game .sdkSide { display: none; } .emptyHead span { display: none; } }
+@container (max-height: 230px) { #empty .game, #gameTabs { display: none; } }
+#gameTabs { display: flex; gap: 4px; pointer-events: auto; padding: 3px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border2); }
+#gameTabs button { height: 28px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+#gameTabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent, #111); }
+.sdkLives { display: flex; gap: 6px; align-items: center; min-height: 26px; }
+.sdkLives svg { width: 20px; height: 26px; transition: opacity 200ms, transform 200ms; }
+.sdkLives svg.lost { opacity: .18; transform: scale(.8) rotate(-18deg); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--border2); }
+.seg button { height: 26px; padding: 0; font-size: 11.5px; border: none; background: transparent; color: var(--muted); border-radius: calc(var(--r) - 2px); }
+.seg button.on { background: var(--accent); color: var(--on-accent, #111); font-weight: 700; }
+.sdkGrid .c.flash { animation: sdkFlash 700ms var(--ease); }
+@keyframes sdkFlash { 0%, 60% { background: color-mix(in srgb, #ff4d4d 55%, transparent); } }
+.sdkGrid.over { opacity: .55; }
+/* checkers */
+.ckBoard { --s: min(400px, calc(100cqh - 150px)); width: var(--s); height: var(--s); display: grid; grid-template-columns: repeat(8, 1fr); border: 2px solid var(--border2); border-radius: var(--r); overflow: hidden; }
+.ckBoard .q { position: relative; display: grid; place-items: center; background: color-mix(in srgb, var(--panel) 70%, #fff 6%); }
+.ckBoard .q.d { background: color-mix(in srgb, var(--panel) 75%, #000); cursor: default; }
+.ckBoard .q.hint::after { content: ''; width: 28%; height: 28%; border-radius: 50%; background: var(--accent); opacity: .75; }
+.ckBoard .q.last { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+.ckBoard .q.sel { box-shadow: inset 0 0 0 3px var(--accent); }
+.ckBoard .p { width: 72%; height: 72%; border-radius: 50%; display: grid; place-items: center; font-size: calc(var(--s) / 8 * .34); box-shadow: inset 0 -3px 0 #0004, 0 2px 4px #0006; }
+.ckBoard .p.r { background: #ff4d5e; color: #5a0010; }
+.ckBoard .p.b { background: #f1ead8; color: #8a5a00; }
+.ckBoard .q.mine { cursor: pointer; }
+.ckSeat { display: grid; gap: 4px; padding: 8px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--border2); font-size: 12.5px; }
+.ckSeat.turn { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#empty .ckSeat b { font: 700 13px/1.2 var(--ui); color: var(--text); }
+.ckSeat .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.ckSeat button { height: 26px; font-size: 12px; }
+/* tetris */
+.ttWrap { position: relative; }
+#ttCanvas { --h: min(400px, calc(100cqh - 150px)); height: var(--h); width: calc(var(--h) / 2); display: block; background: var(--panel); border: 2px solid var(--border2); border-radius: var(--r); outline: none; }
+#ttCanvas:focus-visible { box-shadow: var(--ring); }
+.ttOver { position: absolute; inset: 2px; display: grid; place-content: center; justify-items: center; gap: 8px; background: #0009; border-radius: var(--r); text-align: center; font-size: 13px; }
+.ttOver[hidden] { display: none; }
+#ttNext { width: 96px; height: 64px; background: var(--panel); border: 1px solid var(--border2); border-radius: var(--r); }
+#ttStats { white-space: pre-line; font-variant-numeric: tabular-nums; color: var(--text); }
+.ttBoard { display: grid; gap: 4px; font-size: 12px; }
+.ttBoard div { display: flex; align-items: center; gap: 6px; }
+.ttBoard i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.ttBoard span { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
