@@ -51,7 +51,8 @@ app.get('/room-info', (req, res) => {
   const people = rooms.get(slug)?.users.size || 0;
   // a room only "exists" while someone is in it; an empty one starts fresh (new look), keeping its old name as a suggestion
   res.json({ slug, exists: people > 0, title: meta?.title || null, theme: people ? meta?.theme || null : null, people,
-    names: [...(rooms.get(slug)?.users.values() || [])].slice(0, 4).map((u) => u.name) });
+    names: [...(rooms.get(slug)?.users.values() || [])].slice(0, 4).map((u) => u.name),
+    guys: [...(rooms.get(slug)?.users.values() || [])].slice(0, 4).map((u) => u.avatar) }); // lil guys peek over the join card
 });
 // WebRTC servers for the call. STUN finds each device's public address; TURN relays video when a direct path fails.
 // TURN from env: TURN_URL (comma-separated, e.g. "turn:host:3478,turns:host:443"), TURN_USER, TURN_PASS.

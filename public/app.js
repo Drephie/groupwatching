@@ -971,7 +971,7 @@ function avatarSvg(a, view = 'full') {
   const pin = `<path d="${PIN}" fill="${body}"/>` +
     `<path d="M39.6 56.2h20.8l-.4 3H40zM40.2 61.6h19.6l.8 3H39.4z" fill="${paper}" opacity=".92"/>` +
     `<ellipse cx="41.5" cy="28" rx="3.2" ry="5.5" transform="rotate(28 41.5 28)" fill="#fff" opacity=".22"/>`;
-  if (view === 'peek') return `<svg viewBox="22 0 56 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${pin}${eyes}${mouth}${top}</svg>`; // no background, head and shoulders
+  if (view === 'peek') return `<svg viewBox="22 0 56 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${pin}<g class="eyes">${eyes}</g>${mouth}${top}</svg>`; // no background, head and shoulders; eyes blink (CSS)
   const box = view === 'head' ? '23 0 54 54' : '-6 -4 112 104';
   // The background rect is huge and overflow is visible, so it fills any tile shape around the figure.
   return `<svg viewBox="${box}" preserveAspectRatio="${view === 'head' ? 'xMidYMid' : 'xMidYMax'} meet" style="overflow:visible" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
@@ -1380,9 +1380,23 @@ $('#settings').addEventListener('click', (e) => {
   const k = btn.dataset.k, n = AV[k].length;
   draftAvatar[k] = (draftAvatar[k] + +btn.dataset.step + n) % n; renderSettings();
 });
-// three lil guys peeking over the join card
-$('#joinGuys').innerHTML = [{ body: 2, acc: 2, eyes: 1, mouth: 1 }, { body: 0, acc: 0, eyes: 0, mouth: 0 }, { body: 5, acc: 0, eyes: 3, mouth: 4 }]
-  .map((a) => avatarSvg({ bg: 0, ...a }, 'peek')).join('');
+// lil guys peeking over the join card: the friends already in the room (or three stand-ins),
+// and yours joins them once you type your name. Only re-drawn when the line-up changes, so they don't re-pop on every key.
+const STAND_INS = [{ body: 2, acc: 2, eyes: 1, mouth: 1 }, { body: 0, acc: 0, eyes: 0, mouth: 0 }, { body: 5, acc: 0, eyes: 3, mouth: 4 }];
+let joinCrowd = STAND_INS, joinGuysKey = '', crowdKey = '';
+function renderJoinGuys() {
+  const me = $('#nameIn').value.trim() ? [myAvatar] : [];
+  const list = [...joinCrowd, ...me].map((a) => ({ bg: 0, ...a }));
+  const key = JSON.stringify(list), ck = JSON.stringify(joinCrowd);
+  if (key === joinGuysKey) return;
+  const box = $('#joinGuys'), sameCrowd = ck === crowdKey && box.children.length;
+  joinGuysKey = key; crowdKey = ck;
+  box.innerHTML = list.map((a, i) => avatarSvg(a, 'peek').replace('<svg ', `<svg class="${me.length && i === list.length - 1 ? 'me' : ''}" `)).join('');
+  // only the newcomer pops in when the crowd itself didn't change
+  if (sameCrowd) box.classList.add('settled'); else box.classList.remove('settled');
+}
+renderJoinGuys();
+$('#nameIn').addEventListener('input', renderJoinGuys);
 $('#avRandom').onclick = () => { draftAvatar = randomAvatar(); renderSettings(); };
 $('#avSave').onclick = () => {
   myAvatar = cleanAvatar(draftAvatar);
@@ -1439,10 +1453,11 @@ socket.on('meta', applyMeta);
 
 // Join screen: new room → pick a theme; existing room → show its name + theme.
 let joinTheme = 'strike', infoT = null, infoReq = 0;
+const JOIN_SUB = $('#joinSub').textContent;
 themePicker($('#joinThemes'), joinTheme, (id) => { joinTheme = id; applyTheme(id); });
 async function checkRoom() {
   const raw = $('#roomIn').value.trim(), slug = slugify(raw), req = ++infoReq;
-  if (!slug) { $('#roomInfo').textContent = ''; $('#joinThemes').hidden = true; $('#joinTitle').textContent = 'groupwatching'; return; }
+  if (!slug) { $('#roomInfo').textContent = ''; $('#joinThemes').hidden = true; $('#joinTitle').textContent = 'groupwatching'; $('#joinBtn').textContent = 'Join room'; joinCrowd = STAND_INS; renderJoinGuys(); return; }
   const info = await fetch('/room-info?room=' + encodeURIComponent(slug)).then((r) => r.json()).catch(() => null);
   if (!info || req !== infoReq) return;
   const info2 = $('#roomInfo');
@@ -1450,12 +1465,16 @@ async function checkRoom() {
   if (info.exists) {
     const who = info.names?.length ? info.names.join(', ') + (info.people > info.names.length ? ` and ${info.people - info.names.length} more` : '') + (info.people === 1 ? ' is' : ' are') + ' here.' : 'Nobody is here yet.';
     info2.append(who);
-    if (invited) { $('#roomLbl').hidden = true; $('#joinLead').textContent = "You're invited to"; }
+    if (invited) { $('#roomLbl').hidden = true; $('#joinSub').textContent = "You're invited. Pick a name and step in."; }
+    joinCrowd = info.guys?.length ? info.guys : STAND_INS; renderJoinGuys();
+    $('#joinBtn').textContent = info.people ? 'Join room' : 'Start the room';
     $('#joinThemes').hidden = true;
     $('#joinTitle').textContent = info.title;
     applyTheme(info.theme);
   } else {
-    if (invited) { $('#roomLbl').hidden = false; $('#joinLead').textContent = 'Watch together'; }
+    if (invited) { $('#roomLbl').hidden = false; $('#joinSub').textContent = JOIN_SUB; }
+    joinCrowd = STAND_INS; renderJoinGuys();
+    $('#joinBtn').textContent = 'Start the room';
     info2.append('New room. Pick its look. You can change it later in Settings.');
     $('#joinThemes').hidden = false;
     $('#joinTitle').textContent = raw;
@@ -1480,6 +1499,7 @@ $('#roomSave').onclick = () => {
 const params = new URLSearchParams(location.search);
 const invited = !!params.get('room');
 $('#nameIn').value = localStorage.getItem('28name') || '';
+renderJoinGuys();
 if (params.get('room')) {
   // invite link: show the room's real name if it exists
   $('#roomIn').value = params.get('room');

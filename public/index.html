@@ -61,15 +61,15 @@
     <form id="joinForm">
       <div class="joinGuys" id="joinGuys" aria-hidden="true"></div>
       <div class="joinHead">
-        <p id="joinLead">Watch together</p>
         <h1 id="joinTitle">groupwatching</h1>
+        <p id="joinSub">Movies, shows and YouTube in sync, with a call and chat on the side.</p>
       </div>
       <label id="roomLbl">Room name <input id="roomIn" required maxlength="48" placeholder="e.g. Movie Night" autocomplete="off" /></label>
       <div id="roomInfo" class="note"></div>
       <div id="joinThemes" class="themePick" hidden></div>
       <label>Your name <input id="nameIn" required maxlength="32" autocomplete="nickname" /></label>
       <p class="note">You join with camera and mic <b>off</b>.</p>
-      <button type="submit" class="pri">Join room</button>
+      <button type="submit" class="pri" id="joinBtn">Join room</button>
       <p class="legal">Syncs videos, hosts none. <a href="/terms.html" target="_blank">Terms</a> · <a href="mailto:hello@groupwatching.xyz">Contact</a></p>
     </form>
   </div>
