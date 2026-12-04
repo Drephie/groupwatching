@@ -14,8 +14,8 @@ colors:
   tonal-button-hover: "#233154"
   chalk-text: "#eef2fb"
   muted-slate: "#95a2c0"
-  amber-led: "#fff1d0"
-  amber-led-soft: "#ffe09a"
+  amber-led: "#ffe3a6"
+  amber-led-soft: "#ffd27a"
   on-amber: "#2a1a00"
   stage-black: "#000000"
   plate-ink: "#14101c"
@@ -187,17 +187,17 @@ Density is that of a working tool: 32px controls, 36px window heads, a 56px top 
 - Five per-room themes (Strike default, Cosmic, Arcade, Diner, Maple) swapped by one `data-theme` attribute; every surface reads CSS variables.
 - Ten bowling-ball person colours, one per person, unique in the room; one colour, four places.
 - Bowlby One for signage only; system UI for everything interactive; tabular figures for time and percentages.
-- Score-monitor name plates: solid person colour, dark ink, uppercase tracked caps, lit with level bars while talking.
+- Score-monitor name plates: solid person colour, dark ink, uppercase tracked caps, resting slightly dimmed; the talker's plate lights to full colour with a soft glow in their colour and level bars (Gala: the name turns gold with a gold rule).
 - A true-black video stage that ignores the theme.
 
 ## Colors
 
-A dark, tinted lane-night ground per theme with one pale LED accent and a softer second accent, against which ten loud ball colours mark the people. Dark-theme accents are near-white lit tones (a lamp's hot core) with only a tint of the theme; Maple's is a deep lane-marking green. Neither can be mistaken for a person colour.
+A dark, tinted lane-night ground per theme with one pale LED accent and a softer second accent, against which ten loud ball colours mark the people. Dark-theme accents are light lit tones with real colour (Strike amber, Cosmic orchid, Arcade peach, Diner mint), well above the ball colours in value; earlier they were near-white (a lamp's hot core) with only a tint of the theme; Maple's is a deep lane-marking green. Neither can be mistaken for a person colour.
 
 The frontmatter records Strike, the default theme. Each theme defines the same 15 roles (`--bg`, `--panel`, `--panel2`, `--head`, `--head2`, `--input`, `--border`, `--border2`, `--btn`, `--btn-hover`, `--text`, `--muted`, `--accent`, `--accent2`, `--on-accent`) in `public/style.css`; new UI must use the roles, never a theme's literal hex.
 
 ### Primary
-- **Amber LED** (Strike `--accent`, near-white warm light): the score-monitor light, spent only on actions. Primary buttons (Load, Save), the play button, the send button, focus rings, the selected theme outline, the active settings tab underline, input focus borders.
+- **Amber LED** (Strike `--accent`, light amber): the score-monitor light, spent only on actions. Primary buttons (Load, Save), the play button, the send button, focus rings, the selected theme outline, the active settings tab underline, input focus borders.
 - **Soft Amber** (Strike `--accent2`): the "lit" read of the accent. Small confirmations (Copied), subtitle ticks, gutter hover lines, the fallback name colour.
 
 ### Secondary: the person colours
@@ -220,9 +220,9 @@ The frontmatter records Strike, the default theme. Each theme defines the same 1
 
 | Theme | Ground (`--bg`) | Panel | Text | Muted | Accent | Accent 2 | On accent |
 |---|---|---|---|---|---|---|---|
-| Cosmic (blacklight) | #0e0a1c | #160f2c | #f2edff | #a79bd0 | #ffe3f4 | #b8f6ff | #2b0019 |
-| Arcade (teal carpet) | #06201f | #0a2a29 | #e8fbf7 | #8cbcb4 | #ffe8d6 | #ffc59c | #2b1000 |
-| Diner (cherry booth, mint) | #1a0a0e | #241015 | #fdeef0 | #c99ca5 | #dcfff3 | #ffc4ce | #00261a |
+| Cosmic (blacklight) | #0e0a1c | #160f2c | #f2edff | #a79bd0 | #f0c8ff | #b8f6ff | #2b0019 |
+| Arcade (teal carpet) | #06201f | #0a2a29 | #e8fbf7 | #8cbcb4 | #ffd4b0 | #ffb98a | #2b1000 |
+| Diner (cherry booth, mint) | #1a0a0e | #241015 | #fdeef0 | #c99ca5 | #c4f7e3 | #ffc4ce | #00261a |
 | Maple (lane wood, light) | #ecd6ae | #f7ead0 | #2a1a0c | #5e4329 | #1f4d3a | #173b2c | #ffffff |
 | Gala Night (secret, rooms named "oscar") | #0b0a09 | #110f0c | #f3ead6 | #a3967c | #d4b26a | #e3c98c | #1a1206 |
 
@@ -286,7 +286,7 @@ Docked surfaces are flat and separated by tone and 1px rules: ground, panel, rai
 
 Gently rounded, never pill-shaped controls. Radius scale 6 / 8 / 12 / 16 (sm, md, lg, xl): 8px buttons and fields, 12px floating windows and popovers, 16px dialogs and the join card, 6px small chips and emoji cells. Wells nest concentrically: a 10px well with 3px padding holds 7px inner buttons and fields (the link loader, the chat form), and call tiles share the 10px well radius. Circles are reserved for the play button, mic and camera badges, slider thumbs and bowling-ball swatches. Pills (999px) are only for transient overlays on the video (status, per-person volume). Game tabs and segmented controls use the normal radii.
 
-Tile outlines carry state in their stroke: 2px solid person colour in the call, 3px while talking, 2px dashed and 55% opacity when not in the call.
+Tile outlines carry state in their stroke: 2px solid person colour in the call, 3px plus a soft glow while talking, 2px dashed and 55% opacity when not in the call.
 
 ## Components
 

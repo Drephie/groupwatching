@@ -856,7 +856,9 @@ function stripTiles(docked) {
   const availH = camsRect.h - HEAD - PAD * 2;
   const sumAr = docked.reduce((s, t) => s + t.ar, 0);
   const h = Math.max(24, Math.min(availH, availW / sumAr));
-  let x = camsRect.x + PAD;
+  // the row sits centred under the stage, so two or three people don't leave an empty band to their right
+  const rowW = docked.reduce((s, t) => s + h * t.ar, 0) + PAD * (docked.length - 1);
+  let x = camsRect.x + Math.max(PAD, (camsRect.w - rowW) / 2);
   for (const t of docked) {
     const w = h * t.ar;
     place(t.tile, x, camsRect.y + HEAD + PAD, w, h);

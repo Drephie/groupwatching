@@ -7,16 +7,16 @@
 /* ---------- room themes: bowling night (picked per room, applied for everyone) ----------
    Strike: score-monitor navy + amber LED (default). Cosmic: blacklight bowling. Arcade: teal carpet + orange.
    Diner: cherry booth + mint. Maple: lane wood, the one light theme.
-   Dark-theme accents are near-white lit tones (a lamp's hot core) with only a tint of the theme; Maple's is deep lane-marking green.
+   Dark-theme accents are light lit tones with real colour (amber, orchid, peach, mint), still far lighter than the person colours; Maple's is deep lane-marking green.
    Neither can be mistaken for one of the ten saturated person colours. */
 :root, [data-theme="strike"] { --bg: #0b1222; --panel: #111a2e; --panel2: #152039; --head: #0e1628; --head2: #131d33; --input: #17223b;
-  --border: #1f2c48; --border2: #2c3d61; --btn: #1a2540; --btn-hover: #233154; --text: #eef2fb; --muted: #95a2c0; --accent: #fff1d0; --accent2: #ffe09a; --on-accent: #2a1a00; }
+  --border: #1f2c48; --border2: #2c3d61; --btn: #1a2540; --btn-hover: #233154; --text: #eef2fb; --muted: #95a2c0; --accent: #ffe3a6; --accent2: #ffd27a; --on-accent: #2a1a00; }
 [data-theme="cosmic"] { --bg: #0e0a1c; --panel: #160f2c; --panel2: #1b1336; --head: #120c24; --head2: #181030; --input: #1d1538;
-  --border: #2a1f4d; --border2: #3b2c6b; --btn: #211843; --btn-hover: #2c2058; --text: #f2edff; --muted: #a79bd0; --accent: #ffe3f4; --accent2: #b8f6ff; --on-accent: #2b0019; }
+  --border: #2a1f4d; --border2: #3b2c6b; --btn: #211843; --btn-hover: #2c2058; --text: #f2edff; --muted: #a79bd0; --accent: #f0c8ff; --accent2: #b8f6ff; --on-accent: #2b0019; }
 [data-theme="arcade"] { --bg: #06201f; --panel: #0a2a29; --panel2: #0d3231; --head: #082524; --head2: #0c2d2c; --input: #0f3534;
-  --border: #154443; --border2: #1f5a58; --btn: #11393a; --btn-hover: #18494a; --text: #e8fbf7; --muted: #8cbcb4; --accent: #ffe8d6; --accent2: #ffc59c; --on-accent: #2b1000; }
+  --border: #154443; --border2: #1f5a58; --btn: #11393a; --btn-hover: #18494a; --text: #e8fbf7; --muted: #8cbcb4; --accent: #ffd4b0; --accent2: #ffb98a; --on-accent: #2b1000; }
 [data-theme="diner"] { --bg: #1a0a0e; --panel: #241015; --panel2: #2b131a; --head: #1f0c11; --head2: #271117; --input: #2f141c;
-  --border: #3d1a24; --border2: #572533; --btn: #33161f; --btn-hover: #431d29; --text: #fdeef0; --muted: #c99ca5; --accent: #dcfff3; --accent2: #ffc4ce; --on-accent: #00261a; }
+  --border: #3d1a24; --border2: #572533; --btn: #33161f; --btn-hover: #431d29; --text: #fdeef0; --muted: #c99ca5; --accent: #c4f7e3; --accent2: #ffc4ce; --on-accent: #00261a; }
 [data-theme="maple"] { --bg: #ecd6ae; --panel: #f7ead0; --panel2: #f1dfbd; --head: #e4c99b; --head2: #e9d2a8; --input: #fbf3e2;
   --border: #d8bb8a; --border2: #b8935c; --btn: #e2c696; --btn-hover: #d9b981; --text: #2a1a0c; --muted: #5e4329; --accent: #1f4d3a; --accent2: #173b2c; --on-accent: #ffffff; }
 
@@ -219,7 +219,9 @@ button.tog.dev:not(.on) .ico::after { content: ''; position: absolute; left: 50%
 .emptyLine { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; justify-content: center; font-size: 14px; color: #a3a9b6; pointer-events: auto; }
 #empty.playing .emptyLine { display: none; }
 #empty.playing .emptyHead { display: none; } /* a game is open: the tabs say what's on */
-#playGameBtn { height: 34px; padding: 0 16px; font-size: 13.5px; font-weight: 600; }
+/* the stage's own action is an outline, so Load stays the one filled button in view (the stage is always black: light ink) */
+#playGameBtn { height: 34px; padding: 0 16px; font-size: 13.5px; font-weight: 600; background: transparent; color: #ececee; border-color: #ffffff59; }
+@media (hover: hover) and (pointer: fine) { #playGameBtn:hover:not(:disabled) { background: #ffffff14; border-color: #ffffff8c; } }
 /* game picker: its own screen on the empty stage */
 #empty.picking .emptyHead { display: none; }
 #gamePick { display: grid; justify-items: center; gap: 22px; pointer-events: auto; width: fit-content; max-width: calc(100cqw - 32px); }
@@ -379,12 +381,13 @@ body.noMedia #controls > :is(#timeLabel, #seek, .volBox, #ccBtn, #rateBtn) { opa
   transition: opacity 150ms, filter 150ms; }
 .tile .lbl .nm { overflow: hidden; text-overflow: ellipsis; }
 .tile:not(.incall) .lbl { background: #000b; color: #fff; }
-/* talking: plate brightens and shows level bars */
-.tile .lbl .eq { display: none; margin-left: auto; gap: 2px; align-items: flex-end; height: 10px; }
-.tile .lbl .eq i { width: 3px; border-radius: 1px; background: currentColor; animation: eq .7s var(--ease) infinite alternate; }
+/* talking: like a score monitor, plates rest dimmed and the talker's lights up, glows and shows level bars */
+.tile .lbl .eq { display: none; margin-left: auto; gap: 2px; align-items: flex-end; height: 12px; }
+.tile .lbl .eq i { width: 4px; border-radius: 1px; background: currentColor; animation: eq .7s var(--ease) infinite alternate; }
 .tile .lbl .eq i:nth-child(1) { height: 50%; } .tile .lbl .eq i:nth-child(2) { height: 100%; animation-delay: -.35s; } .tile .lbl .eq i:nth-child(3) { height: 70%; animation-delay: -.2s; }
 @keyframes eq { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
-.tile.talking .lbl { filter: brightness(1.12) saturate(1.15); }
+.tile.incall:not(.talking) .lbl { filter: saturate(.7) brightness(.82); }
+.tile.incall.talking { box-shadow: 0 0 0 4px color-mix(in srgb, var(--uc, var(--accent)) 38%, transparent), 0 0 22px color-mix(in srgb, var(--uc, var(--accent)) 30%, transparent); }
 .tile.talking .lbl .eq { display: flex; }
 .tile.incall.talking { border-width: 3px; }
 @media (prefers-reduced-motion: reduce) { .tile .lbl .eq i { animation: none; } }
@@ -902,6 +905,10 @@ kbd.wide { min-width: 48px; }
 [data-theme="gala"] :is(#bar .barRight button:not(.icon), #loadBtn, #playGameBtn, #joinBtn, .winHead > .wt, #pickBack, .tile .lbl,
   .setTabs [role=tab], #gameTabs button, .seg button, .winHead button:not(.icon), #empty .game button:not(.sdkPad button), dialog :is(.setFoot, .guyExtras) button, dialog.small button) {
   font: 500 12px/1 var(--label); letter-spacing: .2em; text-transform: uppercase; }
+/* ...and the smaller labels everywhere else (class-only selectors, so the fixes below can still win) */
+[data-theme="gala"] :is(.hVol .hl, .rigLabel, .roomRow, .chk, .tileVol .muteBtn, .popHead b, .pop .lab, .subMineLbl, .subSrc button, .subNowTxt ~ button, .subCtl .syOpen, .syOff > button, .syFind .tog, .rateRow > button,
+  .ttBox h3, .ttStats dt, .pickCard b, .ckSeat) {
+  font-family: var(--label); font-weight: 500; letter-spacing: .16em; text-transform: uppercase; }
 [data-theme="gala"] #bar { border-bottom-color: color-mix(in srgb, var(--accent) 70%, transparent); }
 [data-theme="gala"] #siteTitle { font: 400 27px/1.1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
 [data-theme="gala"] #brand { font: 500 11px var(--label); letter-spacing: .24em; text-transform: uppercase; }
@@ -1002,3 +1009,12 @@ kbd.wide { min-width: 48px; }
 [data-theme="gala"] #nowShowing .nsTitle { text-transform: uppercase; letter-spacing: .1em; font-size: clamp(28px, 5cqw, 54px); }
 [data-theme="gala"] #nowShowing .nsPoster { box-shadow: 0 24px 60px -18px #000, 0 0 0 1px #d4b26a66; }
 [data-theme="gala"] #nowShowing .nsMeta { font-family: var(--label); letter-spacing: .12em; color: #a3967c; }
+/* Gala: label caps stop at what you type */
+[data-theme="gala"] .roomRow input { font: 15px var(--ui); letter-spacing: normal; text-transform: none; }
+/* Gala talking: no plate to light, so the talker's name turns gold, gets a gold rule and gold level bars */
+[data-theme="gala"] .tile.incall:not(.talking) .lbl { filter: none; }
+[data-theme="gala"] .tile.talking .lbl { color: var(--accent); }
+[data-theme="gala"] .tile.talking .lbl .nm { text-decoration: underline 1px var(--accent); text-underline-offset: 5px; }
+[data-theme="gala"] .tile.incall.talking { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 28%, transparent); }
+[data-theme="gala"] .rigLabel { font-size: 11px; letter-spacing: .12em; }
+[data-theme="gala"] .chk .chkNote { font: 12px var(--ui); letter-spacing: normal; text-transform: none; }
