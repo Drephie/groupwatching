@@ -632,7 +632,7 @@ const app = $('#app');
 const mainEl = $('#main');
 const DEFAULT_LAYOUT = () => ({
   chat: { docked: true, dw: 0.2, x: 0.68, y: 0.06, w: 0.28, h: 0.6 }, // chat 20% and camera strip 17%: the video gets about 20% more room than at 24% / 24%
-  cams: { dh: 0.17, ch: 0.5 }, // dh: bottom strip height; ch: share of the chat the cameras may use when they sit inside it
+  cams: { dh: 0.22, ch: 0.5 }, // dh: bottom strip height; ch: share of the chat the cameras may use when they sit inside it
   tiles: {}, // userId -> { x, y, w }  (only floating tiles)
   compact: false, // cameras inside the chat
 });
@@ -1360,24 +1360,37 @@ function leaveCall() {
 
 // ---------------- settings: edit my lil guy ----------------
 let draftAvatar = null;
-// Each part has a row of ‹ › arrows around the lil guy, at the height of that part.
+// One row per part next to the lil guy: ‹ value › for the shapes, swatches for the colours.
 const PARTS = [['acc', 'Hat'], ['eyes', 'Eyes'], ['mouth', 'Mouth'], ['body', 'Colour'], ['bg', 'Background']];
-const partValue = (k, i) => (k === 'body' || k === 'bg' ? `${i + 1} / ${AV[k].length}` : AV[k][i][0].toUpperCase() + AV[k][i].slice(1));
+const SWATCHES = new Set(['body', 'bg']);
+const partValue = (k, i) => AV[k][i][0].toUpperCase() + AV[k][i].slice(1);
 {
   const rig = $('#guyRig');
-  PARTS.forEach(([k, label], row) => {
-    for (const side of ['L', 'R']) {
-      const cell = document.createElement('div');
-      cell.className = 'rigCell ' + side; cell.style.gridRow = row + 1;
-      const btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'icon rigArrow'; btn.dataset.k = k; btn.dataset.step = side === 'L' ? -1 : 1;
-      btn.setAttribute('aria-label', `${side === 'L' ? 'Previous' : 'Next'} ${label.toLowerCase()}`);
-      btn.innerHTML = `<svg class="i"><use href="#i-${side === 'L' ? 'left' : 'right'}"/></svg>`;
-      const txt = document.createElement('span');
-      txt.className = side === 'L' ? 'rigLabel' : 'rigValue'; if (side === 'L') txt.textContent = label; else txt.id = 'rigV_' + k;
-      if (side === 'L') cell.append(txt, btn); else cell.append(btn, txt);
-      rig.appendChild(cell);
+  PARTS.forEach(([k, label]) => {
+    const row = document.createElement('div'); row.className = 'rigRow';
+    const lab = document.createElement('span'); lab.className = 'rigLabel'; lab.textContent = label; row.append(lab);
+    if (SWATCHES.has(k)) {
+      const sw = document.createElement('div'); sw.className = 'rigSwatches'; sw.setAttribute('role', 'radiogroup'); sw.setAttribute('aria-label', label);
+      AV[k].forEach((c, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'rigSw' + (k === 'bg' ? ' sq' : '');
+        b.dataset.k = k; b.dataset.i = i; b.style.setProperty('--chip', c);
+        b.setAttribute('role', 'radio'); b.setAttribute('aria-label', `${label} ${i + 1} of ${AV[k].length}`);
+        sw.append(b);
+      });
+      row.append(sw);
+    } else {
+      const step = document.createElement('div'); step.className = 'rigStep';
+      for (const side of ['L', 'R']) {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'icon rigArrow'; btn.dataset.k = k; btn.dataset.step = side === 'L' ? -1 : 1;
+        btn.setAttribute('aria-label', `${side === 'L' ? 'Previous' : 'Next'} ${label.toLowerCase()}`);
+        btn.innerHTML = `<svg class="i"><use href="#i-${side === 'L' ? 'left' : 'right'}"/></svg>`;
+        if (side === 'R') { const v = document.createElement('span'); v.className = 'rigValue'; v.id = 'rigV_' + k; step.append(v); }
+        step.append(btn);
+      }
+      row.append(step);
     }
+    rig.appendChild(row);
   });
 }
 function renderSettings() {
@@ -1385,9 +1398,8 @@ function renderSettings() {
   $('.guyCard').style.setProperty('--uc', AV.body[draftAvatar.body]);
   $('#avPlate').textContent = $('#nameIn').value.trim() || 'You';
   for (const [k] of PARTS) {
-    const v = $('#rigV_' + k); v.textContent = partValue(k, draftAvatar[k]);
-    if (k === 'body' || k === 'bg') v.style.setProperty('--chip', AV[k][draftAvatar[k]]); 
-    v.classList.toggle('chip', k === 'body' || k === 'bg');
+    if (SWATCHES.has(k)) $('#guyRig').querySelectorAll(`.rigSw[data-k="${k}"]`).forEach((b) => { const on = +b.dataset.i === draftAvatar[k]; b.classList.toggle('sel', on); b.setAttribute('aria-checked', on); });
+    else $('#rigV_' + k).textContent = partValue(k, draftAvatar[k]);
   }
 }
 function setTab(which) {
@@ -1406,7 +1418,7 @@ $('#settingsBtn').onclick = () => { draftAvatar = { ...myAvatar }; renderSetting
 $('#settings').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-k]'); if (!btn) return;
   const k = btn.dataset.k, n = AV[k].length;
-  draftAvatar[k] = (draftAvatar[k] + +btn.dataset.step + n) % n; renderSettings();
+  draftAvatar[k] = btn.dataset.i != null ? +btn.dataset.i : (draftAvatar[k] + +btn.dataset.step + n) % n; renderSettings();
 });
 // lil guys peeking over the join card: the friends already in the room (or three stand-ins),
 // and yours joins them once you type your name. Only re-drawn when the line-up changes, so they don't re-pop on every key.
@@ -1461,7 +1473,7 @@ const COPY = [
   ['#loadBtn', 'textContent', 'Load', 'Roll film'],
   ['#urlIn', 'placeholder', 'Paste a link: YouTube, .mp4, .m3u8, Netflix, Disney+, Prime…', 'Paste tonight’s feature: YouTube, .mp4, .m3u8, Netflix, Disney+, Prime…'],
   ['#copyLink .lblTxt', 'textContent', 'Invite', 'Invitations'],
-  ['.emptyHead > b', 'textContent', 'Nothing is playing', 'The stage is set'],
+  ['.emptyHead > b', 'textContent', 'Ready when you are', 'The stage is set'],
   ['.emptyLine', 'firstChild', 'Load a link above, or ', 'Roll tonight’s feature above, or '],
   ['#playGameBtn', 'textContent', 'Play a game', 'Intermission games'],
   ['#gamePickTitle', 'textContent', 'Pick a game', 'Intermission'],
@@ -2016,6 +2028,7 @@ function sdkRender() {
   lv.setAttribute('aria-label', `${SDK.lives} lives left`);
   $('#sdkLevel').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.l === sdkPick));
   const filled = vals.filter(Boolean).length;
+  $('#sdkInfo').classList.toggle('result', !!(SDK.solved || SDK.over));
   $('#sdkInfo').textContent = SDK.solved ? 'Solved together! Start another one?' : SDK.over ? 'No lives left. Start a new one.' : `${SDK.difficulty} · ${81 - filled} left · a wrong number costs everyone a life`;
 }
 function sdkSelect(i) { SDK.sel = i; socket.emit('sdk-sel', i); sdkRender(); }
@@ -2082,14 +2095,15 @@ function ckRender() {
   }
   for (const [side, el] of [['r', $('#ckSeatR')], ['b', $('#ckSeatB')]]) {
     const uid = CK.seats[side], u = users.find((x) => x.id === uid);
-    el.classList.toggle('turn', CK.turn === side && !CK.winner);
-    el.innerHTML = `<div><span class="dot" style="background:${side === 'r' ? '#ff4d5e' : '#f1ead8'}"></span>${side === 'r' ? 'Red' : 'White'}: <b></b></div>`;
+    el.classList.toggle('turn', CK.turn === side && !CK.winner); el.classList.toggle('empty', !uid);
+    el.innerHTML = `<div><span class="dot" style="background:${side === 'r' ? '#c42a3c' : '#f1ead8'}"></span>${side === 'r' ? 'Red' : 'White'}: <b></b></div>`;
     el.querySelector('b').textContent = uid ? (u?.name || 'Someone') : 'empty';
     const btn = document.createElement('button'); btn.type = 'button';
     if (!uid && !me) { btn.textContent = 'Sit here'; btn.onclick = () => socket.emit('ck-sit', side); el.appendChild(btn); }
     else if (uid === myId) { btn.textContent = 'Stand up'; btn.onclick = () => socket.emit('ck-leave'); el.appendChild(btn); }
   }
   const seated = CK.seats.b && CK.seats.r;
+  $('#ckInfo').classList.toggle('result', !!CK.winner);
   $('#ckInfo').textContent = CK.winner ? `${CK.winner === 'r' ? 'Red' : 'White'} wins!` : !seated ? 'Two players needed. Everyone else watches.' : `${CK.turn === 'r' ? 'Red' : 'White'} to move${CK.chain != null ? ' (keep jumping)' : ''}`;
 }
 ckBoard.addEventListener('click', (e) => {
@@ -2198,7 +2212,7 @@ requestAnimationFrame(ttTick);
 TT.grid = Array.from({ length: 20 }, () => Array(10).fill(''));
 
 // ======================================================================
-// Background of the empty stage ("Nothing is playing"): a projector in the corner throws a soft beam across the stage, dust drifting in it.
+// Background of the empty stage ("Ready when you are"): a projector in the corner throws a soft beam across the stage, dust drifting in it.
 // ======================================================================
 function stageBg() {
   const r = Math.random;
@@ -2239,7 +2253,7 @@ function c4Render() {
   C4.seen = C4.last;
   for (const [side, el] of [['r', $('#c4SeatR')], ['w', $('#c4SeatW')]]) {
     const uid = C4.seats[side], u = users.find((x) => x.id === uid);
-    el.classList.toggle('turn', C4.turn === side && !C4.winner);
+    el.classList.toggle('turn', C4.turn === side && !C4.winner); el.classList.toggle('empty', !uid);
     el.innerHTML = `<div><span class="dot ${side}"></span>${C4_NAME[side]}: <b></b></div>`;
     el.querySelector('b').textContent = uid ? (u?.name || 'Someone') : 'empty';
     const btn = document.createElement('button'); btn.type = 'button';
@@ -2247,6 +2261,7 @@ function c4Render() {
     else if (uid === myId) { btn.textContent = 'Stand up'; btn.onclick = () => socket.emit('c4-leave'); el.appendChild(btn); }
   }
   const seated = C4.seats.r && C4.seats.w;
+  $('#c4Info').classList.toggle('result', !!C4.winner);
   $('#c4Info').textContent = C4.winner === 'draw' ? 'A draw. The board is full.' : C4.winner ? `${C4_NAME[C4.winner]} wins!`
     : !seated ? 'Two players needed. Everyone else watches.' : myTurn ? 'Your turn: click a column.' : `${C4_NAME[C4.turn]} to drop`;
 }
@@ -2286,6 +2301,7 @@ function msRender() {
   $('#msCount').innerHTML = `<span>Mines left</span><b>${Math.max(0, MS.mines - flags)}</b>`;
   $('#msLevel').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.l === MS.pick));
   const by = MS.over && (users.find((u) => u.id === MS.over.uid)?.name || 'Someone');
+  $('#msInfo').classList.toggle('result', !!(MS.over || MS.won));
   $('#msInfo').textContent = MS.over ? `${by} hit a mine. Start a new board to try again.` : MS.won ? 'Cleared together!' : !Object.keys(MS.open).length ? 'The first click is always safe.' : '';
 }
 msBoard.addEventListener('click', (e) => { const c = e.target.closest('.m'); if (c && !MS.over && !MS.won) socket.emit(e.shiftKey ? 'ms-flag' : 'ms-open', +c.dataset.i); });

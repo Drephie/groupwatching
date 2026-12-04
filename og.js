@@ -7,10 +7,10 @@ const FONT = path.join(__dirname, 'og', 'BowlbyOne-Regular.ttf');
 const DECO = path.join(__dirname, 'og', 'PoiretOne-Regular.ttf'); // Gala Night
 // Same colours as the room themes in public/style.css.
 const THEME = {
-  strike: { bg: '#0b1222', head: '#0e1628', panel: '#152039', text: '#eef2fb', muted: '#95a2c0', accent: '#ffc23d' },
-  cosmic: { bg: '#0e0a1c', head: '#120c24', panel: '#1b1336', text: '#f2edff', muted: '#a79bd0', accent: '#ff4fb0' },
-  arcade: { bg: '#06201f', head: '#082524', panel: '#0d3231', text: '#e8fbf7', muted: '#8cbcb4', accent: '#ff8a3d' },
-  diner: { bg: '#1a0a0e', head: '#1f0c11', panel: '#2b131a', text: '#fdeef0', muted: '#c99ca5', accent: '#ff4d6d' },
+  strike: { bg: '#0b1222', head: '#0e1628', panel: '#152039', text: '#eef2fb', muted: '#95a2c0', accent: '#ffe09a' },
+  cosmic: { bg: '#0e0a1c', head: '#120c24', panel: '#1b1336', text: '#f2edff', muted: '#a79bd0', accent: '#ffb5e3' },
+  arcade: { bg: '#06201f', head: '#082524', panel: '#0d3231', text: '#e8fbf7', muted: '#8cbcb4', accent: '#ffc59c' },
+  diner: { bg: '#1a0a0e', head: '#1f0c11', panel: '#2b131a', text: '#fdeef0', muted: '#c99ca5', accent: '#a8f3da' },
   maple: { bg: '#ecd6ae', head: '#e4c99b', panel: '#f1dfbd', text: '#2a1a0c', muted: '#5e4329', accent: '#c8102e' },
 };
 const PIN = 'M50 18C61 18 68 26 68 37C68 45 63 50 60.5 55C59.5 58 59.6 61 61.5 64C70 72 78 82 78 104L22 104C22 82 30 72 38.5 64C40.4 61 40.5 58 39.5 55C37 50 32 45 32 37C32 26 39 18 50 18Z';
