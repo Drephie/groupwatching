@@ -739,50 +739,20 @@ kbd.wide { min-width: 48px; }
 .msCount span { font-size: 12px; color: var(--muted); }
 .msCount b { font: 700 20px/1 var(--ui); font-variant-numeric: tabular-nums; color: var(--text); }
 
-/* ---------- empty stage background: a whimsical projector throwing its beam onto a screen behind the title ---------- */
+/* ---------- empty stage background: a projector in the corner, its beam across the stage, dust drifting in the light ---------- */
 .emptyBg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 #empty > :not(.emptyBg) { position: relative; z-index: 1; }
 #empty.playing .emptyBg, #empty.picking .emptyBg { opacity: .3; transition: opacity 300ms var(--ease); }
-/* light comes from the projector at the top left and lands on the "screen" around the title */
-.beamGlow { position: absolute; inset: 0; filter: blur(12px); }
-.beam { position: absolute; inset: 0; clip-path: polygon(10% 13%, 12.5% 7.5%, 74% 24%, 74% 78%);
-  background: linear-gradient(115deg, #fff3d680, #fff3d633 45%, #fff3d61f 80%); opacity: .55; }
-.screenGlow { position: absolute; left: 26%; right: 26%; top: 24%; bottom: 22%; border-radius: 18px;
-  background: radial-gradient(closest-side, #fff3d624, #fff3d60f 70%, transparent); }
-.leader { position: absolute; left: 50%; top: 50%; width: min(300px, 54cqh); transform: translate(-50%, -52%); opacity: .22; }
-.leader circle, .leader path:not(.sweep) { fill: none; stroke: #fff3d6; stroke-width: 1.5; }
-.leader .sweep { fill: #fff3d6; opacity: .35; transform-origin: 100px 100px; }
-.beamDust { position: absolute; inset: 0; clip-path: polygon(10% 13%, 12.5% 7.5%, 74% 24%, 74% 78%); }
-.beamDust i { position: absolute; width: var(--s); height: var(--s); rotate: var(--rot); }
-.beamDust .dust { border-radius: 50%; background: #fff6e0; opacity: .5; }
-/* popcorn: a lumpy kernel in warm white, a butter-yellow heart */
-.beamDust .corn { background:
-    radial-gradient(circle at 35% 40%, #ffe08a 0 18%, #ffe08a00 19%),
-    radial-gradient(circle at 30% 35%, #fff8ea 0 32%, #fff8ea00 33%), radial-gradient(circle at 68% 38%, #fff8ea 0 30%, #fff8ea00 31%),
-    radial-gradient(circle at 50% 70%, #fff1d2 0 34%, #fff1d200 35%); opacity: .85; } /* fades to the same colour at 0 alpha: no dark fringe */
-/* sparkle: a four-point star */
-.beamDust .spark { background: #fff6e0; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); opacity: .7; }
-.projector { position: absolute; left: 2%; top: 3%; width: 132px; height: auto; overflow: visible; }
-.projector .body { fill: color-mix(in srgb, var(--panel2) 82%, var(--accent) 18%); stroke: var(--border2); stroke-width: 2; }
-.projector .lensTube { fill: color-mix(in srgb, var(--panel2) 70%, #000); stroke: var(--border2); stroke-width: 2; }
-.projector .lens { fill: #fff6e0; }
-.projector .reel circle:first-child { fill: color-mix(in srgb, var(--panel2) 88%, var(--accent) 12%); stroke: var(--border2); stroke-width: 2; }
-.projector .reel .hole { fill: #000; opacity: .55; }
-.projector .reel .hub { fill: var(--accent); }
-.projector .film { fill: none; stroke: color-mix(in srgb, var(--border2) 70%, #000); stroke-width: 3; stroke-linecap: round; }
-.projector .knob { fill: var(--accent); } .projector .knob.dim { fill: var(--border2); }
-.projector .legs { stroke: var(--border2); stroke-width: 4; stroke-linecap: round; }
+.beamGlow { position: absolute; inset: 0; filter: blur(14px); }
+.beam { position: absolute; inset: 0; clip-path: polygon(3% 6%, 7% 2%, 100% 38%, 100% 100%, 62% 100%);
+  background: linear-gradient(118deg, #fff3d666, #fff3d624 45%, transparent 85%); opacity: .6; }
+.beamDust { position: absolute; inset: 0; clip-path: polygon(3% 6%, 7% 2%, 100% 38%, 100% 100%, 62% 100%); }
+.beamDust i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff6e0; opacity: .5; }
+.projector { position: absolute; left: 1.5%; top: -10px; width: 72px; height: 46px; border-radius: 0 0 10px 10px; background: color-mix(in srgb, var(--panel2) 80%, #000); border: 1px solid var(--border2); border-top: 0; }
+.projector span { position: absolute; right: 8px; bottom: 6px; width: 14px; height: 14px; border-radius: 50%; background: #fff6e0; box-shadow: 0 0 18px 6px #fff3d699; }
 @media (prefers-reduced-motion: no-preference) {
-  .beamDust i { animation: floatBy var(--d) ease-in-out var(--dl) infinite alternate; }
-  .beamDust .corn, .beamDust .spark { animation-name: floatSpin; }
-  .beam { animation: flicker 6s steps(1) infinite; }
-  .projector .reel { animation: reelSpin 3.2s linear infinite; }
-  .projector .reel:nth-of-type(2) { animation-duration: 2.6s; }
-  .leader .sweep { animation: reelSpin 4s linear infinite; }
-  .projector { animation: chug 0.9s ease-in-out infinite alternate; }
+  .beamDust i { animation: dust var(--d) ease-in-out var(--dl) infinite alternate; }
+  .beam { animation: flicker 7s steps(1) infinite; }
 }
-@keyframes floatBy { 0% { transform: translate(0, 0); opacity: .15; } 50% { opacity: .6; } 100% { transform: translate(var(--dx), var(--dy)); opacity: .2; } }
-@keyframes floatSpin { 0% { transform: translate(0, 0) rotate(0); } 100% { transform: translate(var(--dx), var(--dy)) rotate(160deg); } }
-@keyframes reelSpin { to { transform: rotate(360deg); } }
-@keyframes chug { to { translate: 0 1px; } }
-@keyframes flicker { 0%, 100% { opacity: .55; } 37% { opacity: .5; } 39% { opacity: .58; } 73% { opacity: .52; } }
+@keyframes dust { 0% { transform: translate(0, 0); opacity: .15; } 50% { opacity: .6; } 100% { transform: translate(var(--dx), var(--dy)); opacity: .2; } }
+@keyframes flicker { 0%, 100% { opacity: .6; } 41% { opacity: .55; } 43% { opacity: .63; } 71% { opacity: .57; } }

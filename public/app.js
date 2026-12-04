@@ -2079,33 +2079,13 @@ requestAnimationFrame(ttTick);
 TT.grid = Array.from({ length: 20 }, () => Array(10).fill(''));
 
 // ======================================================================
-// Background of the empty stage ("Nothing is playing"): a little projector throws its beam onto a screen behind the title;
-// popcorn, sparkles and dust drift through the light, and an old film countdown sweeps on the screen.
+// Background of the empty stage ("Nothing is playing"): a projector in the corner throws a soft beam across the stage, dust drifting in it.
 // ======================================================================
 function stageBg() {
-  const r = Math.random, f = (n) => n.toFixed(1);
-  // a random spot inside the beam (the same polygon as its clip-path, in % of the stage)
-  const BEAM = [[10, 13], [12.5, 7.5], [74, 24], [74, 78]];
-  const inBeam = (x, y) => { let c = false; for (let i = 0, j = BEAM.length - 1; i < BEAM.length; j = i++) { const [xi, yi] = BEAM[i], [xj, yj] = BEAM[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
-  const spot = () => { for (;;) { const x = 10 + r() * 64, y = 7 + r() * 71; if (inBeam(x, y)) return [x, y]; } };
-  const drift = (cls, n, size) => Array.from({ length: n }, () => { const [x, y] = spot(); return (
-    `<i class="${cls}" style="left:${f(x)}%;top:${f(y)}%;--d:${f(16 + r() * 18)}s;--dl:-${f(r() * 30)}s;--dx:${f(r() * 70 - 35)}px;--dy:${f(r() * 50 - 25)}px;--rot:${f(r() * 360)}deg;--s:${f(size[0] + r() * (size[1] - size[0]))}px"></i>`); }).join('');
-  const reel = (cx) => `<g class="reel" style="transform-origin:${cx}px 22px"><circle cx="${cx}" cy="22" r="17"/>${[0, 1, 2, 3, 4].map((k) => {
-    const a = (k * 72 * Math.PI) / 180; return `<circle class="hole" cx="${f(cx + Math.cos(a) * 9.5)}" cy="${f(22 + Math.sin(a) * 9.5)}" r="4"/>`; }).join('')}<circle class="hub" cx="${cx}" cy="22" r="2.6"/></g>`;
-  $('#emptyBg').innerHTML = `
-    <div class="beamGlow"><div class="beam"></div></div>
-    <div class="screenGlow"></div>
-    <svg class="leader" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92"/><circle cx="100" cy="100" r="74"/><path d="M100 0v200M0 100h200"/><path class="sweep" d="M100 100V8A92 92 0 0 1 165 35Z"/></svg>
-    <div class="beamDust">${drift('dust', 50, [1, 3])}${drift('corn', 11, [12, 18])}${drift('spark', 10, [8, 13])}</div>
-    <svg class="projector" viewBox="0 0 132 104" aria-hidden="true">
-      <path class="film" d="M22 22C30 46 50 50 66 44M110 22C104 40 92 46 80 46"/>
-      ${reel(22)}${reel(110)}
-      <rect class="body" x="10" y="46" width="98" height="42" rx="12"/>
-      <rect class="lensTube" x="100" y="56" width="22" height="22" rx="5"/>
-      <circle class="lens" cx="124" cy="67" r="7"/>
-      <circle class="knob" cx="32" cy="67" r="6"/><circle class="knob dim" cx="52" cy="67" r="3.5"/>
-      <path class="legs" d="M26 88l-8 14M92 88l8 14"/>
-    </svg>`;
+  const r = Math.random;
+  const dust = Array.from({ length: 70 }, () =>
+    `<i style="left:${(r() * 100).toFixed(1)}%;top:${(r() * 100).toFixed(1)}%;--d:${(14 + r() * 16).toFixed(1)}s;--dl:-${(r() * 20).toFixed(1)}s;--dx:${(r() * 60 - 30).toFixed(0)}px;--dy:${(r() * 40 - 20).toFixed(0)}px;--s:${(1 + r() * 2).toFixed(1)}px"></i>`).join('');
+  $('#emptyBg').innerHTML = `<div class="beamGlow"><div class="beam"></div></div><div class="beamDust">${dust}</div><div class="projector"><span></span></div>`;
 }
 stageBg();
 
