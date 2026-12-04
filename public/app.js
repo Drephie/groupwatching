@@ -395,7 +395,7 @@ function updateStatus() {
   const ov = $('#overlayStatus');
   if (s?.held) {
     const msg = 'Waiting for ' + s.bufferingNames.join(', ') + ' (buffering)…';
-    ov.textContent = msg; ov.classList.add('show'); setStatus(msg);
+    ov.textContent = msg; ov.classList.add('show'); setStatus(''); // said once, on the video
   } else {
     ov.classList.remove('show');
     const said = { load: 'loaded a video', play: 'pressed play', pause: 'paused', seek: 'skipped to ' + fmt(s?.position || 0) }[s?.reason];
@@ -1471,7 +1471,7 @@ function galaUnlock(slug) {
 // Words that change in Gala Night: [element, property, normal, gala]
 const COPY = [
   ['#loadBtn', 'textContent', 'Load', 'Roll film'],
-  ['#urlIn', 'placeholder', 'Paste a link: YouTube, .mp4, .m3u8, Netflix, Disney+, Prime…', 'Paste tonight’s feature: YouTube, .mp4, .m3u8, Netflix, Disney+, Prime…'],
+  ['#urlIn', 'placeholder', 'Paste a YouTube, Netflix, Disney+ or video link', 'Paste tonight’s feature'],
   ['#copyLink .lblTxt', 'textContent', 'Invite', 'Invitations'],
   ['.emptyHead > b', 'textContent', 'Ready when you are', 'The stage is set'],
   ['.emptyLine', 'firstChild', 'Load a link above, or ', 'Roll tonight’s feature above, or '],
@@ -1588,8 +1588,16 @@ async function checkRoom() {
   const info2 = $('#roomInfo');
   info2.textContent = '';
   if (info.exists) {
-    const who = info.names?.length ? info.names.join(', ') + (info.people > info.names.length ? ` and ${info.people - info.names.length} more` : '') + (info.people === 1 ? ' is' : ' are') + ' here.' : 'Nobody is here yet.';
-    info2.append(who);
+    // the people already inside, each name in their own colour (the guys peeking over the card)
+    if (info.names?.length) {
+      info.names.forEach((n, i) => {
+        if (i) info2.append(i === info.names.length - 1 && info.people === info.names.length ? ' and ' : ', ');
+        const b = document.createElement('b'); b.textContent = n;
+        const body = info.guys?.[i]?.body; if (Number.isInteger(body) && AV.body[body]) b.style.setProperty('--uc', AV.body[body]);
+        info2.append(b);
+      });
+      info2.append((info.people > info.names.length ? ` and ${info.people - info.names.length} more` : '') + (info.people === 1 ? ' is' : ' are') + ' here.');
+    } else info2.append('Nobody is here yet.');
     if (invited) { $('#roomLbl').hidden = true; $('#joinSub').textContent = "You're invited. Pick a name and step in."; }
     joinCrowd = info.guys?.length ? info.guys : STAND_INS; renderJoinGuys();
     $('#joinBtn').textContent = info.people ? 'Join room' : 'Start the room';

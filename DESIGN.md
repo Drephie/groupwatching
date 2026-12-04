@@ -14,8 +14,8 @@ colors:
   tonal-button-hover: "#233154"
   chalk-text: "#eef2fb"
   muted-slate: "#95a2c0"
-  amber-led: "#ffc23d"
-  amber-led-soft: "#ffd36b"
+  amber-led: "#ffe09a"
+  amber-led-soft: "#fff0c9"
   on-amber: "#2a1a00"
   stage-black: "#000000"
   plate-ink: "#14101c"
@@ -192,13 +192,13 @@ Density is that of a working tool: 32px controls, 36px window heads, a 56px top 
 
 ## Colors
 
-A dark, tinted lane-night ground per theme with one LED accent and a cooler or softer second accent, against which ten loud ball colours mark the people.
+A dark, tinted lane-night ground per theme with one pale LED accent and a softer second accent, against which ten loud ball colours mark the people. Dark-theme accents are pale, lit tones (a lamp's hot core) so they never match a person colour by hue and value.
 
 The frontmatter records Strike, the default theme. Each theme defines the same 15 roles (`--bg`, `--panel`, `--panel2`, `--head`, `--head2`, `--input`, `--border`, `--border2`, `--btn`, `--btn-hover`, `--text`, `--muted`, `--accent`, `--accent2`, `--on-accent`) in `public/style.css`; new UI must use the roles, never a theme's literal hex.
 
 ### Primary
-- **Amber LED** (Strike `--accent`): the score-monitor light. Primary buttons, the play button, focus rings, the selected theme or swatch outline, the active settings tab underline, input focus borders.
-- **Soft Amber** (Strike `--accent2`): the "lit" read of the accent. Text and icons on tinted toggles, slider fills, gutter hover lines, the fallback name colour.
+- **Amber LED** (Strike `--accent`, pale cream amber): the score-monitor light, spent only on actions. Primary buttons (Load, Save), the play button, the send button, focus rings, the selected theme outline, the active settings tab underline, input focus borders.
+- **Soft Amber** (Strike `--accent2`): the "lit" read of the accent. Small confirmations (Copied), subtitle ticks, gutter hover lines, the fallback name colour.
 
 ### Secondary: the person colours
 - **Ball Red, Ball Orange, Ball Yellow, Ball Lime, Ball Mint, Ball Sky, Ball Blue, Ball Violet, Ball Pink, Ball Coral** (frontmatter `ball-*`, the `AV.body` array in `public/app.js`): one per person, exposed to CSS as `--uc`. Used for the chat name, the tile outline, the name plate fill, the lil guy's body, the presence dot in the user list and `/makeitrain` text. Never used for controls.
@@ -214,23 +214,26 @@ The frontmatter records Strike, the default theme. Each theme defines the same 1
 - **Stage Black** (#000): the video stage and tile backing in every theme.
 - **Plate Ink**: text on every name plate, any person colour.
 - **Pin Ink / Pin Paper**: features, hats and pin stripes inside the lil guy SVG.
-- **Signal Red**: muted-mic badge and camera-off button on tiles.
+- **Signal Red**: things that need attention (a mine going off, the camera-off control on your own tile, Mute on someone's tile). The default muted badge on tiles is quiet glass (#000a with a faint white ring), not red.
 
 ### The other four themes
 
 | Theme | Ground (`--bg`) | Panel | Text | Muted | Accent | Accent 2 | On accent |
 |---|---|---|---|---|---|---|---|
-| Cosmic (blacklight) | #0e0a1c | #160f2c | #f2edff | #a79bd0 | #ff4fb0 | #5ef0ff | #2b0019 |
-| Arcade (teal carpet) | #06201f | #0a2a29 | #e8fbf7 | #8cbcb4 | #ff8a3d | #ffb36b | #2b1000 |
-| Diner (cherry booth) | #1a0a0e | #241015 | #fdeef0 | #c99ca5 | #ff4d6d | #7cf5cf | #2b0008 |
+| Cosmic (blacklight) | #0e0a1c | #160f2c | #f2edff | #a79bd0 | #ffb5e3 | #b8f6ff | #2b0019 |
+| Arcade (teal carpet) | #06201f | #0a2a29 | #e8fbf7 | #8cbcb4 | #ffc59c | #ffdec4 | #2b1000 |
+| Diner (cherry booth, mint) | #1a0a0e | #241015 | #fdeef0 | #c99ca5 | #a8f3da | #ffc4ce | #00261a |
 | Maple (lane wood, light) | #ecd6ae | #f7ead0 | #2a1a0c | #5e4329 | #c8102e | #a50d26 | #ffffff |
+| Gala Night (secret, rooms named "oscar") | #0b0a09 | #110f0c | #f3ead6 | #a3967c | #d4b26a | #e3c98c | #1a1206 |
+
+Gala Night is a secret sixth theme with its own type (Poiret One display, Jost tracked caps for labels at 12px minimum), 2-4px radii, flat gold, and a red (#8e1b22) Roll film button.
 
 ### Named Rules
 **The One Colour, Four Places Rule.** A person's ball colour is their name in chat, their tile outline, their plate and their lil guy's body. Never introduce a fifth meaning for it, and never give a person a second colour.
 
-**The People Are Loud, Controls Are Not Rule.** Ball colours belong to people only. Controls use the theme's tonal roles and the single accent.
+**The People Are Loud, Controls Are Not Rule.** Ball colours belong to people only. Controls use the theme's tonal roles; the accent is spent on actions only, never on panel toggles or slider fills. A theme accent must never sit near a ball colour in hue and value. Game pieces use neutral inks (crimson #c42a3c and ivory #f1ead8), not ball colours.
 
-**The Maple Exception Rule.** Maple is the one light theme. Anything that puts accent or person colour as text on a light ground darkens it there: tinted toggles use #7a0a1c, chat names mix the person colour 50% toward black.
+**The Maple Exception Rule.** Maple is the one light theme. Person colours are too pale to read as text on it, so chat names are ink with an 8px dot in the person colour. The stage stays black, so games on it use a dark lane-wood surface (#2a1d12) instead of Maple's light panels.
 
 ## Typography
 
@@ -281,7 +284,7 @@ Docked surfaces are flat and separated by tone and 1px rules: ground, panel, rai
 
 ## Shapes
 
-Gently rounded, never pill-shaped controls. Radius scale 6 / 8 / 12 / 16 (sm, md, lg, xl): 8px buttons and fields, 12px floating windows and popovers, 16px dialogs and the join card, 6px small chips and emoji cells. Wells nest concentrically: a 10px well with 3px padding holds 7px inner buttons and fields (the link loader, the chat form), and call tiles share the 10px well radius. Circles are reserved for the play button, mic and camera badges, slider thumbs and bowling-ball swatches. Pills (999px) are only for transient overlays on the video (status, per-person volume).
+Gently rounded, never pill-shaped controls. Radius scale 6 / 8 / 12 / 16 (sm, md, lg, xl): 8px buttons and fields, 12px floating windows and popovers, 16px dialogs and the join card, 6px small chips and emoji cells. Wells nest concentrically: a 10px well with 3px padding holds 7px inner buttons and fields (the link loader, the chat form), and call tiles share the 10px well radius. Circles are reserved for the play button, mic and camera badges, slider thumbs and bowling-ball swatches. Pills (999px) are only for transient overlays on the video (status, per-person volume). Game tabs and segmented controls use the normal radii.
 
 Tile outlines carry state in their stroke: 2px solid person colour in the call, 3px while talking, 2px dashed and 55% opacity when not in the call.
 
@@ -291,9 +294,10 @@ Tile outlines carry state in their stroke: 2px solid person colour in the call, 
 Three styles, one motion: everything steps up 1px on hover (fine pointers only) and sinks 1px with a 0.985 scale on press.
 - **Shape:** gently rounded (8px), 32px tall, 12px side padding, 6px icon gap; 28px inside window heads.
 - **Tonal (default):** tonal button fill, 1px rule-line border, chalk text.
-- **Primary:** amber LED fill, no border, on-accent text; hover mixes 14% of the text colour in. Disabled primary falls back to tonal with muted text, full opacity.
+- **Primary:** amber LED fill, no border, on-accent text; hover mixes 14% of the text colour in. Disabled primary keeps a faded accent fill (30% accent over the panel) with 60% text, so it reads as the locked next step, not as Cancel.
 - **Icon:** 32px square, transparent, muted; hover fills tonal and brightens to text.
-- **Toggle (Chat / Call / Mic / Camera):** off is transparent with a rule border and muted text; on is a 16% accent tint, 40% accent border, accent-soft text.
+- **Toggle (Chat / Call):** off is transparent with a rule border and muted text; on is the tonal fill with a strong rule border and text colour. No accent.
+- **Mic / Camera (call head):** icon plus word. Off is a solid tonal button with the icon struck through; on is lit (hover fill, 45% text border).
 - **Play:** 36px circle, primary colours, filled glyph.
 - **Leave call:** tonal at rest; on hover turns red with white text.
 
@@ -301,20 +305,20 @@ Three styles, one motion: everything steps up 1px on hover (fine pointers only) 
 - **Style:** input-well fill, 1px strong rule border, 8px radius, 34px tall (40px on the join card and room settings).
 - **Focus:** border turns accent; no glow. Wells (link loader, chat form) take the accent border via focus-within and their inner field stays borderless.
 - **Select:** same field with a custom chevron.
-- **Sliders:** 4px track at 18% text, filled with accent-soft to the value; 12px white thumb that grows 1.25x on hover and takes the focus ring.
+- **Sliders:** 4px track at 18% text, filled with 72% text to the value; 12px white thumb that grows 1.25x on hover and takes the focus ring.
 
 ### Windows (chat, call strip)
 - **Head:** 36px window-head band, 12.5px semibold muted title, 1px rule beneath, controls right-aligned, close (minus) last.
 - **Body:** panel (chat) or raised panel (call strip). Chat lists newest at the bottom near the input; system lines are centred, 12px, muted.
 
 ### Call tile and name plate (signature)
-The score-monitor row. A black tile (10px radius) with a camera feed or, when the camera is off, the person's lil guy standing on the bottom edge over their chosen background. The person colour draws a 2px outline and fills a full-width 22px plate along the bottom: 11px bold uppercase tracked name in plate ink. While talking the plate brightens (`brightness(1.12) saturate(1.15)`), three 3px level bars animate at the right end (0.7s alternate, frozen under reduced motion) and the outline thickens to 3px. Not in the call: dashed outline, 55% opacity, plate becomes translucent black with white text. Hover reveals glassy round controls (own tile) or a pill volume slider (others).
+The score-monitor row. A black tile (10px radius) with a camera feed or, when the camera is off, the person's lil guy standing on the bottom edge over their chosen background. The person colour draws a 2px outline and fills a full-width 22px plate along the bottom: 11px bold uppercase tracked name in plate ink. While talking the plate brightens (`brightness(1.12) saturate(1.15)`), three 3px level bars animate at the right end (0.7s alternate, frozen under reduced motion) and the outline thickens to 3px. Not in the call: dashed outline, 55% opacity, plate becomes translucent black with white text. A muted mic shows as a 22px glass badge in the top-right corner. Hover reveals glassy round controls (own tile) or a pill volume slider (others). The call strip defaults to 22% of the window height so lil guys read near their 120px target.
 
 ### Lil guy (signature)
 A bowling pin in the person colour with two pin-paper stripes across the neck and a soft white highlight on the head; features and hats drawn in pin ink and pin paper. Built from integers only (body, background, hat, eyes, mouth indexes). Full view stands on the bottom edge for tiles and the preview card; head view crops the face for option thumbnails. Must read at about 120px.
 
 ### Settings dialog
-16px-radius dialog, two tabs (Your lil guy / Room) with a 2px accent underline on the selected tab, footer with a muted note and Cancel / Save. The lil guy tab shows a sticky preview card (person-colour outline and plate) beside the part pickers: ball swatches (28px circles with three finger holes and ball shading), square background swatches, and an 8-column grid of option thumbnails. Selection is a 2px accent outline offset from the item.
+16px-radius dialog, two tabs (Your lil guy / Room) with a 2px accent underline on the selected tab, footer with a muted note and Cancel / Save. The dialog is top-anchored so the tabs do not move between panes. The lil guy tab shows the preview card (person-colour outline and plate) on the left and one row per part on the right: a muted label, then `‹ Name ›` steppers for hat, eyes and mouth, and swatch rows for colour (24px balls with ball shading) and background (24px squares). Selection is a 2px text-colour ring offset from the swatch.
 
 ### Theme picker
 Five equal buttons, each with a miniature drawn from its own theme's variables: ground, a header band strip, a person plate bar in accent-soft and an accent ball. Selected gets a 2px accent ring.

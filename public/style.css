@@ -105,7 +105,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--ring);
 .joinGuys svg:nth-child(even) { transform: translateY(-6px); }
 .joinGuys .eyes { transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {
-  .joinGuys svg { animation: peek 600ms cubic-bezier(.2, .9, .3, 1.2) both; }
+  .joinGuys svg { animation: peek 640ms cubic-bezier(.16, 1, .3, 1) both; }
   .joinGuys svg:nth-child(2) { animation-delay: 90ms; } .joinGuys svg:nth-child(3) { animation-delay: 180ms; } .joinGuys svg:nth-child(4) { animation-delay: 270ms; } .joinGuys svg:nth-child(5) { animation-delay: 360ms; }
   .joinGuys.settled svg:not(.me) { animation: none; }
   .joinGuys.settled svg.me { animation-delay: 0ms; }
@@ -126,10 +126,14 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--ring);
 #joinForm .note { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 #joinForm .note:empty { display: none; }
 #joinForm .note b { color: var(--text); font-weight: 600; }
+#joinForm #roomInfo { color: var(--text); font-size: 13.5px; }
+#joinForm #roomInfo b { color: var(--uc, var(--text)); font-weight: 700; }
+[data-theme="maple"] #joinForm #roomInfo b { color: var(--text); }
 #joinForm button[type=submit] { height: 42px; font-size: 14px; margin-top: 4px; }
 
 /* theme picker: each swatch is a tiny preview drawn from its own theme's variables */
 .themePick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.themePick:has(> :nth-child(6)) { grid-template-columns: repeat(6, 1fr); }
 .themePick button { display: grid; gap: 6px; justify-items: stretch; justify-content: stretch; align-content: start; height: auto; padding: 5px 5px 7px; border-radius: var(--r);
   font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--border2); }
 @media (hover: hover) and (pointer: fine) { .themePick button:hover:not(:disabled) { background: var(--panel2); } }
@@ -385,7 +389,8 @@ body.fs.idle { cursor: none; }
 .setPane { padding: 20px 24px; overflow-y: auto; min-height: 0; scrollbar-width: thin; }
 .setFoot { display: flex; align-items: center; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--border); flex: none; }
 .setFoot .note { flex: 1; margin: 0; font-size: 12.5px; color: var(--muted); }
-#settings .legal { padding: 0 24px 14px; }
+#settings .legal.roomLegal { margin-top: 20px; padding: 0; text-align: left; }
+.legal a { text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
 
 .guyMaker { display: grid; justify-items: center; gap: 16px; }
 /* the lil guy on the left, one row per part on the right: label, then its choice */
@@ -495,7 +500,8 @@ body.fs .pop { bottom: 76px; }
 .osItem .tick { width: 14px; height: 14px; color: var(--accent2); stroke-width: 2.4; visibility: hidden; }
 .osItem.sel .tick { visibility: visible; }
 .osItem.sel { background: var(--tint); }
-.osRel { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+.osRel { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 12px var(--mono); color: var(--muted); }
+.osItem.sel .osRel, .osItem:hover .osRel { color: var(--text); }
 .osRel.none { color: var(--muted); }
 .osTags { display: flex; gap: 4px; }
 .osTags:empty { display: none; }
@@ -559,7 +565,6 @@ dialog.small .note { margin: 4px 0 0; font-size: 12.5px; }
 dialog.small .note:empty { display: none; }
 dialog a, .legal a { color: var(--text); }
 .legal { margin: 0; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
-#settings .legal { margin-top: 0; }
 
 /* ---------- phones and tablets: not supported yet (html.noMobile set in <head>) ---------- */
 #noMobile { display: none; }
@@ -771,11 +776,15 @@ kbd.wide { min-width: 48px; }
 #empty.playing .emptyBg, #empty.picking .emptyBg { opacity: .3; transition: opacity 300ms var(--ease); }
 .beamGlow { position: absolute; inset: 0; filter: blur(14px); }
 .beam { position: absolute; inset: 0; clip-path: polygon(3% 6%, 7% 2%, 100% 38%, 100% 100%, 62% 100%);
-  background: linear-gradient(118deg, #fff3d666, #fff3d624 45%, transparent 85%); opacity: .6; }
+  background: linear-gradient(118deg, rgb(var(--beam) / .4), rgb(var(--beam) / .14) 45%, transparent 85%); opacity: .6; }
+/* the lamp's colour follows the room: warm film light, blacklight violet in Cosmic, a cool cyan in Arcade */
+#empty { --beam: 255 243 214; }
+[data-theme="cosmic"] #empty { --beam: 214 196 255; }
+[data-theme="arcade"] #empty { --beam: 206 255 244; }
 .beamDust { position: absolute; inset: 0; clip-path: polygon(3% 6%, 7% 2%, 100% 38%, 100% 100%, 62% 100%); }
-.beamDust i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff6e0; opacity: .5; }
-.projector { position: absolute; left: 1.5%; top: -10px; width: 72px; height: 46px; border-radius: 0 0 10px 10px; background: color-mix(in srgb, var(--panel2) 80%, #000); border: 1px solid var(--border2); border-top: 0; }
-.projector span { position: absolute; right: 8px; bottom: 6px; width: 14px; height: 14px; border-radius: 50%; background: #fff6e0; box-shadow: 0 0 18px 6px #fff3d699; }
+.beamDust i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: rgb(var(--beam)); opacity: .5; }
+.projector { position: absolute; left: 1.5%; top: -10px; width: 72px; height: 46px; border-radius: 0 0 10px 10px; background: #0c0c0f; border: 1px solid #ffffff1c; border-top: 0; }
+.projector span { position: absolute; right: 8px; bottom: 6px; width: 14px; height: 14px; border-radius: 50%; background: rgb(var(--beam)); box-shadow: 0 0 18px 6px rgb(var(--beam) / .6); }
 @media (prefers-reduced-motion: no-preference) {
   .beamDust i { animation: dust var(--d) ease-in-out var(--dl) infinite alternate; }
   .beam { animation: flicker 7s steps(1) infinite; }
@@ -809,7 +818,12 @@ kbd.wide { min-width: 48px; }
 [data-theme="gala"] .tile { border-radius: 2px; }
 /* call tiles: the name is plain gold-tinted text on the picture, no plate */
 [data-theme="gala"] .tile .lbl, [data-theme="gala"] .tile:not(.incall) .lbl { height: 26px; padding: 0 9px; background: linear-gradient(transparent, #000a); color: #f3ead6; font-size: 11px; text-shadow: 0 1px 2px #000; }
-[data-theme="gala"] .tile .lbl { background: linear-gradient(transparent, #000c); }
+/* the name sits top-left like a credit, clear of the tuxedo's white shirt */
+[data-theme="gala"] .tile .lbl, [data-theme="gala"] .tile:not(.incall) .lbl { top: 0; bottom: auto; height: 34px; align-items: flex-start; padding-top: 9px; padding-right: 36px;
+  background: linear-gradient(#000c, transparent); }
+[data-theme="gala"] .guyCard { display: flex; flex-direction: column; }
+[data-theme="gala"] .guyCard .plate { order: -1; position: relative; z-index: 1; height: 34px; margin-bottom: -34px; align-items: flex-start; padding-top: 10px;
+  background: linear-gradient(#000c, transparent); color: #f3ead6; font: 500 12px/1 var(--label); letter-spacing: .2em; text-shadow: 0 1px 2px #000; }
 /* empty stage: deco fan and statuette over the title, corner marks instead of the projector */
 .galaMark, .galaCorners { display: none; }
 [data-theme="gala"] .emptyBg > :not(.galaCorners) { display: none; }

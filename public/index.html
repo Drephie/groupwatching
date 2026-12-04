@@ -68,7 +68,7 @@
       <label id="roomLbl">Room name <input id="roomIn" required maxlength="48" placeholder="e.g. Movie Night" autocomplete="off" /></label>
       <div id="roomInfo" class="note"></div>
       <div id="joinThemes" class="themePick" hidden></div>
-      <label>Your name <input id="nameIn" required maxlength="32" autocomplete="nickname" /></label>
+      <label>Your name <input id="nameIn" required maxlength="32" autocomplete="nickname" placeholder="What friends call you" /></label>
       <p class="note">You join with camera and mic <b>off</b>.</p>
       <button type="submit" class="pri" id="joinBtn">Join room</button>
       <p class="legal">Syncs videos, hosts none. <a href="/terms.html" target="_blank">Terms</a> · <a href="mailto:hello@groupwatching.xyz">Contact</a></p>
@@ -83,8 +83,8 @@
       </div>
       <div class="loadBox">
         <svg class="i"><use href="#i-link"/></svg>
-        <input id="urlIn" aria-label="Video link" placeholder="Paste a link: YouTube, .mp4, .m3u8, Netflix, Disney+, Prime…" />
-        <select id="modeSel" title="Where the video plays" aria-label="Where the video plays">
+        <input id="urlIn" aria-label="Video link" placeholder="Paste a YouTube, Netflix, Disney+ or video link" />
+        <select id="modeSel" title="Where the video plays. Direct files (.mp4, .m3u8) play in the groupwatching player." aria-label="Where the video plays">
           <option value="auto">Auto</option>
           <option value="page">groupwatching player</option>
           <option value="ext">Own tab (extension)</option>
@@ -295,9 +295,9 @@
       <label class="roomRow">Room name <input id="roomTitleIn" maxlength="48" /></label>
       <div class="roomRow">Look<div id="setThemes" class="themePick"></div></div>
       <label class="chk"><input type="checkbox" id="hideBrandChk" /> Hide the groupwatching name <span class="chkNote">in the top bar, the tab title and invites</span></label>
+      <p class="legal roomLegal"><a href="/terms.html" target="_blank">Terms</a> · <a href="#" class="reportLink">Report this room</a> · <a class="contactLink" href="mailto:hello@groupwatching.xyz">Contact</a></p>
     </section>
     <div class="setFoot" id="footRoom" hidden><p class="note"></p><button type="button" id="roomCancel">Cancel</button><button type="button" id="roomSave" class="pri">Save room</button></div>
-    <p class="legal"><a href="/terms.html" target="_blank">Terms</a> · <a href="#" class="reportLink">Report this room</a> · <a class="contactLink" href="mailto:hello@groupwatching.xyz">Contact</a></p>
   </dialog>
 
   <!-- shown once, before the first link that isn't from a known legal platform -->
