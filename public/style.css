@@ -274,6 +274,31 @@ button.tog.dev:not(.on) .ico::after { content: ''; position: absolute; left: 50%
   font-size: 13px; background: #000b; backdrop-filter: blur(8px); border: 1px solid #ffffff1a; display: none; }
 #overlayStatus.show { display: block; }
 
+/* Now showing: a video file's film card (TMDB poster + title logo) before play, while paused, while the room buffers.
+   The stage is always black, so the card keeps light ink in every theme; its label takes the theme's lit accent. */
+#overlayStatus { z-index: 6; }
+#nowShowing { --ns: var(--accent); position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; pointer-events: none;
+  padding: 0 clamp(28px, 7cqw, 96px); color: #f4f1ea; background: #000; opacity: 0; visibility: hidden;
+  transition: opacity 260ms var(--ease), visibility 0s linear 260ms; }
+#nowShowing.show { opacity: 1; visibility: visible; transition: opacity 260ms var(--ease), visibility 0s; }
+#nowShowing .nsBg { position: absolute; inset: 0; background: center 30% / cover no-repeat; opacity: .55; }
+#nowShowing::before { content: ''; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(90deg, #000 0%, #000d 34%, #0007 70%, #0004), linear-gradient(0deg, #000c, transparent 45%); }
+#nowShowing .nsCard { position: relative; z-index: 2; display: flex; align-items: center; gap: clamp(20px, 4cqw, 48px); max-width: 100%; }
+#nowShowing .nsPoster { display: none; height: min(64cqh, 420px); aspect-ratio: 2 / 3; object-fit: cover; flex: none;
+  border-radius: var(--r-lg); box-shadow: 0 24px 60px -18px #000, 0 0 0 1px #ffffff14; }
+#nowShowing.hasPoster .nsPoster { display: block; }
+#nowShowing .nsText { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; max-width: min(520px, 46cqw); }
+#nowShowing:not(.hasPoster) .nsText { max-width: min(680px, 80cqw); }
+#nowShowing .nsLabel { font: 600 11px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--ns); }
+#nowShowing .nsLogo { display: none; max-width: 100%; max-height: min(30cqh, 180px); object-fit: contain; object-position: left center; filter: drop-shadow(0 4px 18px #000a); }
+#nowShowing.hasLogo .nsLogo { display: block; }
+#nowShowing .nsTitle { font: 400 clamp(30px, 6cqw, 64px)/1.02 var(--display); text-wrap: balance; overflow-wrap: anywhere; }
+#nowShowing.hasLogo .nsTitle { display: none; }
+#nowShowing .nsMeta { font: 13px var(--ui); color: #f4f1eab3; font-variant-numeric: tabular-nums; white-space: pre; }
+#nowShowing .nsCredit { position: absolute; z-index: 2; right: 14px; bottom: 10px; font: 10.5px var(--ui); color: #f4f1ea66; }
+[data-theme="maple"] #nowShowing { --ns: #a8dcc0; }
+
 /* Chat / Call toggles live in the top bar; the player bar repeats them only in fullscreen, where the top bar is hidden */
 #controls button.tog[data-show] { display: none; }
 body.fs #controls button.tog[data-show] { display: inline-flex; }
@@ -917,3 +942,10 @@ kbd.wide { min-width: 48px; }
 #leader .ldNum { position: relative; font: 400 min(40cqh, 30cqw)/1 'Poiret One', serif; color: #f3ead6; }
 #leader .ldBy { position: absolute; bottom: 7%; left: 0; right: 0; text-align: center; font: 500 10.5px 'Jost', sans-serif; letter-spacing: .26em; text-transform: uppercase; color: #a3967c; }
 @media (prefers-reduced-motion: reduce) { #leader, #leader .ldSweep { animation: none; } }
+
+/* Gala: tonight's feature in deco type and flat gold */
+[data-theme="gala"] #nowShowing { --ns: #d4b26a; color: #f3ead6; }
+[data-theme="gala"] #nowShowing .nsLabel { font: 500 10.5px/1 var(--label); letter-spacing: .3em; }
+[data-theme="gala"] #nowShowing .nsTitle { text-transform: uppercase; letter-spacing: .1em; font-size: clamp(28px, 5cqw, 54px); }
+[data-theme="gala"] #nowShowing .nsPoster { box-shadow: 0 24px 60px -18px #000, 0 0 0 1px #d4b26a66; }
+[data-theme="gala"] #nowShowing .nsMeta { font-family: var(--label); letter-spacing: .12em; color: #a3967c; }

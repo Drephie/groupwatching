@@ -96,6 +96,7 @@ function switchMedia(media) {
   $('#empty').style.display = media ? 'none' : '';
   document.body.classList.toggle('noMedia', !media);
   $('#extPanel').hidden = true;
+  nowShowing.load(media);
   if (!media) { player = null; return; }
   const isYt = media.type === 'youtube', isExt = media.type === 'ext';
   videoEl.style.display = isYt || isExt ? 'none' : '';
@@ -104,6 +105,62 @@ function switchMedia(media) {
   player = isYt ? ytPlayer : isExt ? extPlayer : htmlPlayer;
   player.load(media);
 }
+
+// ======================================================================
+// Now showing: the film's poster, backdrop and title logo (from TMDB, via the server's /artwork)
+// over a video file before it plays, while it is paused and while the room waits on buffering.
+// Only for direct video links (files, HLS): YouTube and Netflix show their own.
+// The answer is kept in localStorage per file, so a film is looked up once per browser.
+// ======================================================================
+const nowShowing = (() => {
+  const el = $('#nowShowing'), poster = el.querySelector('.nsPoster'), logo = el.querySelector('.nsLogo');
+  const WEEK = 7 * 24 * 3600e3;
+  let art = null, forUrl = null, wantSince = 0;
+  const keyOf = (url) => { try { const u = new URL(url); return 'gw-art:' + u.host + u.pathname; } catch { return 'gw-art:' + url; } };
+  function fill() {
+    el.classList.remove('show');
+    el.classList.toggle('hasPoster', !!art?.poster);
+    el.classList.toggle('hasLogo', !!art?.logo);
+    el.querySelector('.nsBg').style.backgroundImage = art?.backdrop ? `url("${art.backdrop}")` : '';
+    poster.src = art?.poster || ''; logo.src = art?.logo || '';
+    logo.alt = art?.title || '';
+    el.querySelector('.nsTitle').textContent = art?.title || '';
+    el.querySelector('.nsCredit').hidden = !art?.id;
+  }
+  // a missing image falls back: no poster -> text only; no logo -> the title set in type
+  poster.onerror = () => el.classList.remove('hasPoster');
+  logo.onerror = () => el.classList.remove('hasLogo');
+  async function load(media) {
+    art = null; forUrl = media?.url || null; fill();
+    if (!media || !['file', 'hls'].includes(media.type)) return;
+    const url = media.url, key = keyOf(url);
+    let got;
+    try { const c = JSON.parse(localStorage.getItem(key)); if (c && Date.now() - c.at < (c.art ? WEEK : WEEK / 7)) got = c.art; } catch {}
+    if (got === undefined) {
+      try {
+        const r = await fetch('/artwork?url=' + encodeURIComponent(url));
+        const d = await r.json();
+        got = d.art || (d.guess ? { title: d.guess.title, year: d.guess.year ? String(d.guess.year) : '' } : null);
+        if (r.ok && !d.off) localStorage.setItem(key, JSON.stringify({ at: Date.now(), art: got }));
+      } catch { got = null; }
+    }
+    if (forUrl !== url) return; // another video was loaded meanwhile
+    art = got; fill(); tick();
+    if (roomState?.reason === 'load') updateStatus();
+  }
+  // Show while: nothing is playing, or the room is held for someone buffering. Hide at once on play;
+  // appear after a short beat so a quick pause/seek does not flash the card.
+  function tick() {
+    const want = !!art && player === htmlPlayer && !!roomState && (!roomState.playing || roomState.held || lastBufReport) && !$('#leader:not([hidden])');
+    if (!want) { wantSince = 0; el.classList.remove('show'); return; }
+    if (!wantSince) wantSince = Date.now();
+    if (Date.now() - wantSince < 450 && player.time() > 1) return;
+    const started = player.time() > 1;
+    el.querySelector('.nsMeta').textContent = [art.year, roomState.held || lastBufReport ? 'Loading…' : started ? 'Paused at ' + fmt(player.time()) : 'Starts when someone presses play'].filter(Boolean).join('  ·  ');
+    el.classList.add('show');
+  }
+  return { load, tick, title: () => (art?.title ? art.title + (art.year ? ` (${art.year})` : '') : '') };
+})();
 
 // ======================================================================
 // Extension player: the video plays in this viewer's own tab (Netflix etc.),
@@ -388,6 +445,7 @@ setInterval(() => {
     $('#timeLabel').textContent = fmt(t) + ' / ' + fmt(d);
   }
   setIcon($('#playBtn'), roomState?.playing ? 'pause' : 'play');
+  nowShowing.tick();
 }, 250);
 
 function setStatus(t) { $('#status').textContent = t; }
@@ -399,7 +457,7 @@ function updateStatus() {
     ov.textContent = msg; ov.classList.add('show'); setStatus(''); // said once, on the video
   } else {
     ov.classList.remove('show');
-    const said = { load: 'loaded a video', play: 'pressed play', pause: 'paused', seek: 'skipped to ' + fmt(s?.position || 0) }[s?.reason];
+    const said = { load: 'loaded ' + (nowShowing.title() || 'a video'), play: 'pressed play', pause: 'paused', seek: 'skipped to ' + fmt(s?.position || 0) }[s?.reason];
     if (s?.by && said) setStatus(`${s.by} ${said}`);
     else if (s?.reason === 'release') setStatus('Everyone is caught up');
   }
@@ -1481,6 +1539,7 @@ const COPY = [
   ['#chat .wt', 'textContent', 'Chat', 'The lobby'],
   ['#cams .wt', 'textContent', 'Call', 'Guests'],
   ['#chatIn', 'placeholder', 'Message…', 'Say a few words…'],
+  ['#nowShowing .nsLabel', 'textContent', 'Now showing', 'Tonight’s feature'],
 ];
 const inviteWord = () => (isGala() ? 'Invitations' : 'Invite');
 function applyCopy() {

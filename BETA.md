@@ -23,6 +23,7 @@ The server is one Node process that keeps rooms in memory. Any host that runs `n
    - `TURN_URL`, `TURN_USER`, `TURN_PASS`: video call relay (step 4).
    - `ADMIN_TOKEN`: a long random password (12+ characters). Turns on the admin page at `/admin`: reports, live rooms, close room, block link or site.
    - `CONTACT_EMAIL`: shown in Terms and in the app. Default `hello@groupwatching.xyz`; set up free email forwarding for it at Porkbun (Domain → Email Forwarding).
+   - `TMDB_API_KEY`: film artwork (poster + title logo) on the "Now showing" card for video files. Free key: themoviedb.org → Settings → API. Either the API Key or the API Read Access Token works. Without it the card shows the title from the file name. TMDB's free key is for non-commercial use: check their terms before charging money.
    - `BLOCKED_DOMAINS`: sites to always block, comma-separated. Blocks added on the admin page are lost on redeploy unless the host has a disk (`DATA_DIR`), so copy lasting ones here.
 5. Deploy. You get `https://groupwatching-xxxx.onrender.com`. Open it, check a room works.
 

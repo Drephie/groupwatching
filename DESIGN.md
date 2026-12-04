@@ -323,6 +323,9 @@ A bowling pin in the person colour with two pin-paper stripes across the neck an
 ### Theme picker
 Five equal buttons, each with a miniature drawn from its own theme's variables: ground, a header band strip, a person plate bar in accent-soft and an accent ball. Selected gets a 2px accent ring.
 
+### Now showing card
+Over a video file (not YouTube or Netflix) before it plays, while paused and while the room waits on buffering. TMDB backdrop at 55% under a black left-to-right scrim, poster (2:3, radius 12) beside the film's transparent title logo. Label in tracked caps in the theme's lit accent (Maple uses its games green #a8dcc0, Gala gold + Jost and the copy "Tonight's feature"). No logo: the title in the display face. No poster: text only, never an empty frame. No TMDB match: the tidied file name. Light ink in every theme, since the stage is always black. Credit "Artwork from TMDB" bottom right.
+
 ### /makeitrain
 A chat message beginning `/makeitrain` drops its text (max 40 characters, max 3 concurrent) across every screen in Bowlby One in the sender's person colour, with a dark 1.5px stroke and soft shadow, falling and turning over 2.4-4.2s. Reduced motion replaces the fall with a still fade in place.
 

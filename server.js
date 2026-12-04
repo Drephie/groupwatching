@@ -11,6 +11,7 @@ const { ogImage } = require('./og');
 // Local settings from .env (git ignores it); on Render they come from the dashboard's environment.
 try { process.loadEnvFile(path.join(__dirname, '.env')); } catch {}
 const OS = require('./opensubtitles');
+const TMDB = require('./tmdb');
 
 const PORT = process.env.PORT || 2828;
 const app = express();
@@ -46,6 +47,7 @@ app.get('/og/:file', (req, res) => {
   try { res.type('png').set('Cache-Control', 'public, max-age=300').send(ogImage(meta)); } catch (e) { console.warn('og', e.message); res.status(500).end(); }
 });
 app.use(express.static(path.join(__dirname, 'public')));
+TMDB.mount(app); // /artwork: film poster + title logo for the "Now showing" card
 // LAN address, so "Invite" on localhost can hand out a link other devices can open.
 // Join screen asks: does this room exist yet, and what's it called / themed?
 app.get('/room-info', (req, res) => {
