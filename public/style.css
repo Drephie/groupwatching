@@ -176,8 +176,6 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--ring);
 .winHead { display: flex; gap: 4px; align-items: center; height: 36px; flex: none; padding: 0 4px 0 12px; background: var(--head2);
   border-bottom: 1px solid var(--border); user-select: none; touch-action: none; }
 .winHead > .wt { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-right: 4px; }
-#callBtn.leave { color: var(--text); }
-@media (hover: hover) and (pointer: fine) { #callBtn.leave:hover { color: #fff; background: #c93b40; border-color: transparent; } }
 #cams .winHead .tog svg.i { width: 15px; height: 15px; }
 /* mic / camera: icon only, struck through while off */
 button.tog.dev { position: relative; width: 32px; padding: 0; display: grid; place-items: center; }
@@ -491,8 +489,10 @@ body.fs .pop { bottom: 76px; }
 #osNote a { color: inherit; text-underline-offset: 2px; }
 #osNote .osLeft { font-variant-numeric: tabular-nums; }
 
-.subFile { display: flex; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
-.subFile span { font-size: 12px; color: var(--muted); }
+.subSrc { display: flex; align-items: center; gap: 8px; }
+.subSrc span { font-size: 12px; color: var(--muted); }
+#osOpen[hidden] { display: none; }
+#osOpen.on { background: var(--tint); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent2); }
 .subMine { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border); }
 .subMineLbl { font-size: 12px; font-weight: 600; color: var(--muted); }
 .subMineRow { display: flex; align-items: center; gap: 18px; }
@@ -633,7 +633,7 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 .sdkPad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .sdkPad button { height: 40px; padding: 0; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sdkInfo { margin: 0; font-size: 12px; line-height: 1.4; color: #95a2c0; text-align: left; }
-@container (max-height: 380px) { #empty .game .sdkSide { display: none; } }
+@container (max-height: 380px) { #empty .game .sdkSide, #empty .game .ttCol { display: none; } }
 @container (max-height: 230px) { #empty .game, #gameTabs { display: none; } }
 #gameTabs { display: flex; gap: 4px; pointer-events: auto; padding: 3px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border2); }
 #gameTabs button { height: 28px; padding: 0 14px; border-radius: 999px; border: none; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; }
@@ -664,17 +664,36 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 .ckSeat .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 .ckSeat button { height: 26px; font-size: 12px; }
 /* tetris */
+.ttCab { display: flex; align-items: stretch; gap: 22px; padding: 18px; text-align: left; background: var(--panel); border: 1px solid var(--border2); border-radius: var(--r-xl); color: var(--text); }
+.ttCol { display: flex; flex-direction: column; gap: 12px; width: 176px; }
+.ttCol:last-child { width: 196px; }
+.ttBox { display: grid; gap: 8px; padding: 10px 12px 12px; background: var(--input); border-radius: var(--r-lg); }
+.ttBox h3 { margin: 0; font: 600 11.5px/1 var(--ui); color: var(--muted); }
 .ttWrap { position: relative; }
-#ttCanvas { --h: min(400px, calc(100cqh - 150px)); height: var(--h); width: calc(var(--h) / 2); display: block; background: var(--panel); border: 2px solid var(--border2); border-radius: var(--r); outline: none; }
-#ttCanvas:focus-visible { box-shadow: var(--ring); }
-.ttOver { position: absolute; inset: 2px; display: grid; place-content: center; justify-items: center; gap: 8px; background: #0009; border-radius: var(--r); text-align: center; font-size: 13px; }
+/* the well: a faint 10 x 20 grid behind the pieces */
+#ttCanvas { --h: min(460px, calc(100cqh - 120px)); height: var(--h); width: calc(var(--h) / 2); display: block; outline: none; border-radius: var(--r);
+  background-color: color-mix(in srgb, var(--bg) 80%, #000);
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px);
+  background-size: 10% 5%; box-shadow: inset 0 0 0 1px var(--border2); }
+#ttCanvas:focus-visible { box-shadow: inset 0 0 0 1px var(--border2), var(--ring); }
+.ttOver { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; background: #000a; border-radius: var(--r); text-align: center; font-size: 13px; }
 .ttOver[hidden] { display: none; }
-#ttNext { width: 96px; height: 64px; background: var(--panel); border: 1px solid var(--border2); border-radius: var(--r); }
-#ttStats { white-space: pre-line; font-variant-numeric: tabular-nums; color: var(--text); }
-.ttBoard { display: grid; gap: 4px; font-size: 12px; }
-.ttBoard div { display: flex; align-items: center; gap: 6px; }
+#ttNext { width: 96px; height: 64px; justify-self: center; }
+.ttStats { display: grid; gap: 6px; margin: 0; }
+.ttStats div { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 12px; background: var(--input); border-radius: var(--r); }
+.ttStats dt { font-size: 12px; color: var(--muted); }
+.ttStats dd { margin: 0; font: 700 18px/1 var(--ui); font-variant-numeric: tabular-nums; }
+.ttBoard { display: grid; gap: 6px; font-size: 12.5px; }
+.ttBoard div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ttBoard em { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ttBoard i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.ttBoard span { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ttBoard span { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.ttNone { margin: 0; font-size: 12px; color: var(--muted); }
+.ttKeys { display: grid; gap: 6px; margin-top: auto; font-size: 12px; color: var(--muted); }
+.ttKeys span { display: flex; align-items: center; gap: 4px; }
+kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; font: 600 11px/1 var(--ui); color: var(--text);
+  background: var(--btn); border: 1px solid var(--border2); border-bottom-width: 2px; border-radius: 5px; }
+kbd.wide { min-width: 48px; }
 #rain .x2 { font-size: 2em; } #rain em { font-style: italic; } #rain strong { -webkit-text-stroke-width: 3px; }
 
 /* connect four: red drops first; pieces share checkers' red and white */

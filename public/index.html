@@ -38,6 +38,7 @@
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
     <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
     <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
     <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
     <symbol id="i-cc" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10.5 10.2a2.5 2.5 0 1 0 0 3.6M17 10.2a2.5 2.5 0 1 0 0 3.6"/></symbol>
@@ -162,12 +163,16 @@
               </div>
             </div>
             <div id="tetris" class="game" hidden>
-              <div class="ttWrap"><canvas id="ttCanvas" tabindex="0" aria-label="Tetris: arrows move, up rotates, space drops"></canvas><div class="ttOver" id="ttOver"><button type="button" id="ttPlay" class="pri">Play</button></div></div>
-              <div class="sdkSide">
-                <canvas id="ttNext" width="96" height="64" aria-label="Next piece"></canvas>
-                <p class="sdkInfo" id="ttStats"></p>
-                <div class="ttBoard" id="ttBoard"></div>
-                <p class="sdkInfo">← → move · ↑ turn · ↓ drop · space slam</p>
+              <div class="ttCab">
+                <div class="ttCol">
+                  <section class="ttBox"><h3>Next</h3><canvas id="ttNext" width="96" height="64" aria-label="Next piece"></canvas></section>
+                  <dl class="ttStats" aria-live="off"><div><dt>Score</dt><dd id="ttScore">0</dd></div><div><dt>Lines</dt><dd id="ttLines">0</dd></div><div><dt>Level</dt><dd id="ttLevel">1</dd></div></dl>
+                </div>
+                <div class="ttWrap"><canvas id="ttCanvas" tabindex="0" aria-label="Tetris: arrows move, up rotates, space drops"></canvas><div class="ttOver" id="ttOver"><button type="button" id="ttPlay" class="pri">Play</button></div></div>
+                <div class="ttCol">
+                  <section class="ttBox"><h3>Room scores</h3><div class="ttBoard" id="ttBoard"></div></section>
+                  <div class="ttKeys"><span><kbd>←</kbd><kbd>→</kbd> move</span><span><kbd>↑</kbd> turn</span><span><kbd>↓</kbd> drop</span><span><kbd class="wide">space</kbd> slam</span></div>
+                </div>
               </div>
             </div>
           </div>
@@ -183,6 +188,12 @@
             <div class="subNowTxt"><b id="subName"></b><small id="subBy"></small></div>
             <button id="subRemove" type="button" title="Remove for everyone">Remove</button>
           </div>
+          <div class="subSrc">
+            <button id="osOpen" type="button" aria-expanded="false" aria-controls="osBox" hidden><svg class="i"><use href="#i-search"/></svg>Search online</button>
+            <button id="subFileBtn" type="button"><svg class="i"><use href="#i-upload"/></svg>Load a file</button>
+            <span>or drop one anywhere</span>
+            <input type="file" id="subFile" accept=".srt,.vtt,.txt" hidden />
+          </div>
           <div id="osBox" hidden>
             <form id="osForm" role="search">
               <input id="osQ" type="search" aria-label="Movie or show to search" placeholder="Movie or show, e.g. Severance s01e02" autocomplete="off" maxlength="120" />
@@ -191,11 +202,6 @@
             </form>
             <div id="osResults" aria-live="polite"></div>
             <p id="osNote"><span>From <a href="https://www.opensubtitles.com" target="_blank" rel="noopener">OpenSubtitles.com</a>, loads for everyone</span></p>
-          </div>
-          <div class="subFile">
-            <button id="subFileBtn" type="button"><svg class="i"><use href="#i-upload"/></svg>Load a file</button>
-            <span>.srt or .vtt, or drop it anywhere</span>
-            <input type="file" id="subFile" accept=".srt,.vtt,.txt" hidden />
           </div>
           <div class="subMine" role="group" aria-labelledby="subMineLbl">
             <span id="subMineLbl" class="subMineLbl">Only for you</span>
@@ -225,7 +231,6 @@
       <section id="cams" class="win">
         <div class="winHead">
           <span class="wt" title="Drag a camera out to float it. Drop it here to dock it.">Call</span>
-          <button id="callBtn">Join call</button>
           <button id="micBtn" class="tog dev" hidden aria-pressed="false" aria-label="Mic"><svg class="i"><use href="#i-mic"/></svg></button>
           <button id="camBtn" class="tog dev" hidden aria-pressed="false" aria-label="Camera"><svg class="i"><use href="#i-video"/></svg></button>
           <label id="micVolBox" class="hVol" hidden title="Your mic volume: how loud you sound to others"><span class="hl">My mic</span><input id="micVol" type="range" min="0" max="2" step="0.05" aria-label="Your mic volume" /><span id="micVolPct"></span></label>

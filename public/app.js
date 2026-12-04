@@ -1310,12 +1310,11 @@ socket.on('rtc-signal', async ({ from, data }) => {
   } catch (e) { console.warn('rtc', e); }
 });
 
-// Join with camera and mic OFF: no device is opened until the user turns one on.
+// Everyone in the room is in the call (no leave button), with camera and mic OFF: no device is opened until the user turns one on.
+// leaveCall only runs to reset before re-joining after a reconnect.
 function joinCall() {
   inCall = true;
   socket.emit('rtc-join', avState());
-  $('#callBtn').textContent = 'Leave call';
-  $('#callBtn').classList.add('leave');
   renderTiles();
 }
 function leaveCall() {
@@ -1324,11 +1323,8 @@ function leaveCall() {
   for (const id of [...peers.keys()]) dropPeer(id);
   stopDevice('audio');
   stopDevice('video');
-  $('#callBtn').textContent = 'Join call';
-  $('#callBtn').classList.remove('leave');
   renderTiles();
 }
-$('#callBtn').onclick = () => (inCall ? leaveCall() : joinCall());
 
 // ---------------- settings: edit my lil guy ----------------
 let draftAvatar = null;
@@ -1540,7 +1536,7 @@ $('#joinForm').onsubmit = async (e) => {
   socket.once('connect', async () => {
     await syncClock();
     socket.emit('join', { room, name, avatar: myAvatar, custom: avatarCustom, title, theme: joinTheme }, ({ id, state, layout: lay, avatar: given, meta, error, subSearch }) => {
-      $('#osBox').hidden = !subSearch;
+      $('#osOpen').hidden = !subSearch; if (!subSearch) setOsOpen(false);
       if (error === 'closed') { alert('This room was closed for breaking the groupwatching terms.'); location.href = '/'; return; }
       if (given) myAvatar = cleanAvatar(given);
       applyMeta(meta);
@@ -1562,7 +1558,7 @@ socket.on('build', (b) => {
 socket.on('connect', () => {
   if (myId) socket.emit('join', { room: roomSlug, name: $('#nameIn').value.trim(), avatar: myAvatar, custom: avatarCustom }, ({ id, state, layout: lay, avatar: given, error, subSearch }) => {
     if (error) return;
-    $('#osBox').hidden = !subSearch;
+    $('#osOpen').hidden = !subSearch; if (!subSearch) setOsOpen(false);
       if (given) myAvatar = cleanAvatar(given);
     myId = id; if (lay) L = cleanLayout(lay); applyState(state, true); layout();
     if (inCall) leaveCall();
@@ -1681,7 +1677,14 @@ async function loadSubFile(file) {
 // panel
 function setSubPanel(open) {
   $('#subPanel').hidden = !open;
-  if (open) { updateSubUi(); osPrefill(); }
+  if (open) updateSubUi(); else setOsOpen(false);
+}
+// The search stays folded behind "Search online" until asked for, and folds away again once a track is picked.
+function setOsOpen(open) {
+  $('#osBox').hidden = !open;
+  $('#osOpen').setAttribute('aria-expanded', String(open));
+  $('#osOpen').classList.toggle('on', open);
+  if (open) { osPrefill(); osQ.focus(); osQ.select(); }
 }
 
 // OpenSubtitles search (shown only when the server has an API key). A picked result loads for the whole room.
@@ -1720,7 +1723,7 @@ function osGuessQuery() {
   } catch { return ''; }
 }
 function osPrefill() {
-  if ($('#osBox').hidden) return;
+  if ($('#osOpen').hidden) return;
   const g = osGuessQuery();
   if (g && (!osQ.value.trim() || osQ.value === osGuess)) osQ.value = g;
   osGuess = g;
@@ -1801,10 +1804,12 @@ function osGet(it, b, label) {
     items.forEach((x) => (x.disabled = false));
     b.classList.remove('busy'); dl.textContent = was;
     osQuota(r.quota);
-    if (r.error) { b.classList.add('bad'); osBox.querySelector('.osErr')?.remove(); const p = document.createElement('p'); p.className = 'osMsg osErr'; p.textContent = r.error; b.after(p); }
+    if (r.error) { b.classList.add('bad'); osBox.querySelector('.osErr')?.remove(); const p = document.createElement('p'); p.className = 'osMsg osErr'; p.textContent = r.error; b.after(p); return; }
+    setOsOpen(false); // picked: fold the search away, the "now on" card shows it
   });
 }
 $('#osForm').onsubmit = (e) => { e.preventDefault(); osSearch(); };
+$('#osOpen').onclick = () => setOsOpen($('#osBox').hidden);
 
 $('#ccBtn').onclick = (e) => { e.stopPropagation(); setSubPanel($('#subPanel').hidden); };
 $('#subFileBtn').onclick = () => $('#subFile').click();
@@ -2043,7 +2048,7 @@ function ttUi() {
     const paused = TT.playing;
     $('#ttPlay').textContent = paused ? 'Resume' : TT.over ? 'Play again' : 'Play';
   }
-  $('#ttStats').textContent = `Score ${TT.score}\nLines ${TT.lines} · Level ${TT.level}`;
+  $('#ttScore').textContent = TT.score.toLocaleString(); $('#ttLines').textContent = TT.lines; $('#ttLevel').textContent = TT.level;
 }
 ttCv.addEventListener('keydown', (e) => {
   if (!TT.playing) return;
@@ -2060,6 +2065,7 @@ ttCv.addEventListener('focus', ttUi);
 function ttScores() {
   const rows = Object.entries(TT.board).map(([id, v]) => [id, v]).filter(([id]) => users.some((u) => u.id === id)).sort((a, b) => b[1].best - a[1].best);
   const box = $('#ttBoard'); box.innerHTML = '';
+  if (!rows.length) { const p = document.createElement('p'); p.className = 'ttNone'; p.textContent = 'No scores yet. Play a round!'; box.append(p); }
   for (const [id, v] of rows.slice(0, 6)) {
     const d = document.createElement('div'), i = document.createElement('i'), n = document.createElement('em'), sc = document.createElement('span');
     i.style.background = colorOf(id) || '#888'; n.style.fontStyle = 'normal'; n.textContent = users.find((u) => u.id === id)?.name || '?'; sc.textContent = v.best > v.score ? `${v.score} (best ${v.best})` : `${v.score}`;
