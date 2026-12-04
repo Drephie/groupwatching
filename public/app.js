@@ -212,7 +212,31 @@ function applyState(s, force = false) {
   else if (!shouldPlay && !player.paused()) player.pause();
 }
 
-socket.on('state', (s) => applyState(s));
+socket.on('state', (s) => { applyState(s); if (s.countdown) showLeader({ until: s.countdown }); else if (s.reason === 'play' || s.reason === 'load') showLeader(null); });
+
+// Gala Night: a film leader counts 3-2-1 over the player before playback starts (the server starts it for everyone).
+let leaderT = null;
+function showLeader(c) {
+  let el = $('#leader');
+  clearInterval(leaderT);
+  if (!c || c.until <= serverNow()) { if (el) el.hidden = true; return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'leader'; el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<i class="ldX"></i><i class="ldY"></i><div class="ldRing"><i class="ldSweep"></i><b class="ldNum"></b></div><div class="ldBy"></div>';
+    $('#playerBox').appendChild(el);
+  }
+  if (c.by) el.querySelector('.ldBy').textContent = `${c.by} rolled the film`;
+  el.hidden = false;
+  const tick = () => {
+    const left = c.until - serverNow();
+    if (left <= 0) { el.hidden = true; clearInterval(leaderT); return; }
+    el.querySelector('.ldNum').textContent = Math.min(3, Math.ceil(left / 1000));
+  };
+  tick();
+  leaderT = setInterval(tick, 100);
+}
+socket.on('countdown', showLeader);
 
 // Buffering detection: poll, debounce "start buffering" by 300ms so tiny hiccups don't freeze the room.
 let lastBufReport = false, bufSince = 0;
@@ -265,7 +289,8 @@ const fmt = (t) => { t = Math.max(0, t | 0); const h = (t / 3600) | 0, m = ((t %
 
 function togglePlay() {
   if (!player || !roomState) return;
-  if (roomState.playing) socket.emit('pause', player.time());
+  const counting = $('#leader') && !$('#leader').hidden; // Gala Night countdown running: pressing again stops it
+  if (roomState.playing || counting) socket.emit('pause', player.time());
   else socket.emit('play', player.time());
 }
 $('#playBtn').onclick = togglePlay;
@@ -403,7 +428,7 @@ function addMsg(m) {
   const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   const d = document.createElement('div');
   d.className = 'm' + (m.system ? ' sys' : '') + (m.whisper ? ' wh' : '') + (m.stamp ? ' stamp' : '');
-  if (m.system) d.textContent = m.text;
+  if (m.system) d.textContent = galaLine(m.text);
   else {
     const b = document.createElement('b');
     b.textContent = m.from + ': ';
@@ -967,9 +992,16 @@ function avatarSvg(a, view = 'full') {
     'bowler hat': `<path d="M38 22Q38 7 50 7T62 22z" fill="${ink}"/><ellipse cx="50" cy="22" rx="18" ry="3.6" fill="${ink}"/><path d="M38.5 18.5h23" stroke="${paper}" stroke-width="2"/>`,
     antenna: `<path d="M50 19V7" stroke="${ink}" stroke-width="2.4"/><circle cx="50" cy="5.5" r="4" fill="${paper}" stroke="${ink}" stroke-width="2"/>`,
   }[AV.acc[a.acc]];
-  // pin stripes, clipped to the neck; a soft highlight on the head
-  const pin = `<path d="${PIN}" fill="${body}"/>` +
-    `<path d="M39.6 56.2h20.8l-.4 3H40zM40.2 61.6h19.6l.8 3H39.4z" fill="${paper}" opacity=".92"/>` +
+  // pin stripes, clipped to the neck (in Gala Night: a tuxedo and a bow tie in the person's colour); a soft highlight on the head
+  const cid = 'tux' + Math.random().toString(36).slice(2, 8);
+  const neck = isGala()
+    ? `<clipPath id="${cid}"><path d="${PIN}"/></clipPath><g clip-path="url(#${cid})"><path d="M0 61H100V110H0z" fill="#0d0d10"/>` +
+      `<path d="M42.5 61h15L50 96z" fill="${paper}"/><path d="M38.6 63.5 50 96 43 70.5 41.5 62zM61.4 63.5 50 96 57 70.5 58.5 62z" fill="#26262c"/>` +
+      `<circle cx="50" cy="75" r=".9" fill="${ink}"/><circle cx="50" cy="81" r=".9" fill="${ink}"/></g>` +
+      `<path d="M50 64.6 42 60.6v8zM50 64.6l8-4v8z" fill="${body}" stroke="${ink}" stroke-width="1" stroke-linejoin="round"/><rect x="48" y="62.6" width="4" height="4" rx="1" fill="${body}" stroke="${ink}"/>`
+    : `<path d="M39.6 56.2h20.8l-.4 3H40zM40.2 61.6h19.6l.8 3H39.4z" fill="${paper}" opacity=".92"/>`;
+  // in a tux the body stops at the collar, so no colour fringe shows around the jacket
+  const pin = (isGala() ? `<clipPath id="${cid}h"><path d="M0 0H100V61.5H0z"/></clipPath><path d="${PIN}" fill="${body}" clip-path="url(#${cid}h)"/>` : `<path d="${PIN}" fill="${body}"/>`) + neck +
     `<ellipse cx="41.5" cy="28" rx="3.2" ry="5.5" transform="rotate(28 41.5 28)" fill="#fff" opacity=".22"/>`;
   if (view === 'peek') return `<svg viewBox="22 0 56 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${pin}<g class="eyes">${eyes}</g>${mouth}${top}</svg>`; // no background, head and shoulders; eyes blink (CSS)
   const box = view === 'head' ? '23 0 54 54' : '-6 -4 112 104';
@@ -1150,7 +1182,7 @@ function renderTiles() {
     if (!me) t.mute.hidden = !(inCall && u.inCall && u.mic);
     t.label.firstChild.textContent = (me ? 'You' : u.name) + (u.inCall ? '' : ' · not in call');
     const av = JSON.stringify(me ? myAvatar : cleanAvatar(u.avatar));
-    if (t.avKey !== av) { t.avKey = av; t.avatar.innerHTML = avatarSvg(JSON.parse(av)); }
+    if (t.avKey !== av + isGala()) { t.avKey = av + isGala(); t.avatar.innerHTML = avatarSvg(JSON.parse(av)); }
     t.tile.style.setProperty('--uc', AV.body[JSON.parse(av).body]);
     if (me) {
       // Never play my own audio back to me (feedback).
@@ -1383,7 +1415,7 @@ let joinCrowd = STAND_INS, joinGuysKey = '', crowdKey = '';
 function renderJoinGuys() {
   const me = $('#nameIn').value.trim() ? [myAvatar] : [];
   const list = [...joinCrowd, ...me].map((a) => ({ bg: 0, ...a }));
-  const key = JSON.stringify(list), ck = JSON.stringify(joinCrowd);
+  const key = JSON.stringify(list) + isGala(), ck = JSON.stringify(joinCrowd);
   if (key === joinGuysKey) return;
   const box = $('#joinGuys'), sameCrowd = ck === crowdKey && box.children.length;
   joinGuysKey = key; crowdKey = ck;
@@ -1415,15 +1447,55 @@ const THEMES = [
   { id: 'arcade', name: 'Arcade' },
   { id: 'diner', name: 'Diner' },
   { id: 'maple', name: 'Maple' },
+  { id: 'gala', name: 'Gala Night', secret: true }, // only for rooms named "…oscar…", unlocked by tapping the title
 ];
-const applyTheme = (id) => { document.documentElement.dataset.theme = THEMES.some((t) => t.id === id) ? id : 'strike'; };
+function isGala() { return document.documentElement.dataset.theme === 'gala'; } // hoisted: lil guys are drawn before this point
+const galaName = (...names) => names.some((n) => /oscar/i.test(String(n || '')));
+const galaKey = 'gwGalaRooms';
+const galaUnlocked = (slug) => { try { return JSON.parse(localStorage.getItem(galaKey) || '[]').includes(slug); } catch { return false; } };
+function galaUnlock(slug) {
+  try { const l = JSON.parse(localStorage.getItem(galaKey) || '[]'); if (!l.includes(slug)) localStorage.setItem(galaKey, JSON.stringify([...l, slug].slice(-50))); } catch {}
+}
+// Words that change in Gala Night: [element, property, normal, gala]
+const COPY = [
+  ['#loadBtn', 'textContent', 'Load', 'Roll film'],
+  ['#urlIn', 'placeholder', 'Paste a link: YouTube, .mp4, .m3u8, Netflix, Disney+, Prime…', 'Paste tonight’s feature: YouTube, .mp4, .m3u8, Netflix, Disney+, Prime…'],
+  ['#copyLink .lblTxt', 'textContent', 'Invite', 'Invitations'],
+  ['.emptyHead > b', 'textContent', 'Nothing is playing', 'The stage is set'],
+  ['.emptyLine', 'firstChild', 'Load a link above, or ', 'Roll tonight’s feature above, or '],
+  ['#playGameBtn', 'textContent', 'Play a game', 'Intermission games'],
+  ['#gamePickTitle', 'textContent', 'Pick a game', 'Intermission'],
+  ['#chat .wt', 'textContent', 'Chat', 'The lobby'],
+  ['#cams .wt', 'textContent', 'Call', 'Guests'],
+  ['#chatIn', 'placeholder', 'Message…', 'Say a few words…'],
+];
+const inviteWord = () => (isGala() ? 'Invitations' : 'Invite');
+function applyCopy() {
+  const g = isGala();
+  for (const [sel, prop, normal, gala] of COPY) {
+    const el = $(sel); if (!el) continue;
+    if (prop === 'firstChild') { if (el.firstChild?.nodeType === 3) el.firstChild.textContent = g ? gala : normal; }
+    else if (!(sel === '#copyLink .lblTxt' && $('#copyLink').classList.contains('done'))) el[prop] = g ? gala : normal;
+  }
+}
+// System lines read differently in Gala Night (decided when shown, so switching theme keeps old lines as they were)
+function galaLine(t) {
+  if (!isGala()) return t;
+  return t.replace(/^(.+) joined$/, '$1 arrived on the red carpet').replace(/^(.+) left$/, '$1 left the theatre');
+}
+const applyTheme = (id) => {
+  const prev = document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = THEMES.some((t) => t.id === id) ? id : 'strike';
+  if (prev !== document.documentElement.dataset.theme) { applyCopy(); if (myId) renderTiles(); else renderJoinGuys(); }
+};
 const slugify = (t) => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
 
 // Theme picker: swatch buttons; onPick(id) when one is clicked.
-function themePicker(box, selected, onPick) {
+function themePicker(box, selected, onPick, slug) {
   box.textContent = '';
   for (const t of THEMES) {
+    if (t.secret && selected !== t.id && !(galaName(slug) && galaUnlocked(slug))) continue;
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.theme = t.id;
@@ -1439,20 +1511,65 @@ function themePicker(box, selected, onPick) {
 let roomSlug = null, roomMeta = { title: 'groupwatching', theme: 'strike' };
 function applyMeta(m) {
   if (!m) return;
+  const reveal = roomMeta.theme !== 'gala' && m.theme === 'gala' && myId; // the room turns gala behind the envelope
+  if (reveal) galaReveal(() => applyTheme(roomMeta.theme));
   roomMeta = m;
+  $('#siteTitle').classList.toggle('galaTap', m.theme !== 'gala' && galaName(roomSlug, m.title));
   $('#siteTitle').textContent = m.title;
   document.body.classList.toggle('noBrand', !!m.hideBrand);
   document.title = m.title + (m.hideBrand ? '' : ' · groupwatching');
-  applyTheme(m.theme);
+  if (!reveal) applyTheme(m.theme);
 }
 socket.on('meta', applyMeta);
+
+// "And the theme goes to…": a gold envelope opens, the card rises, gold confetti; click or wait to close.
+function galaReveal(done) {
+  if ($('#galaReveal')) return;
+  const box = document.createElement('div');
+  box.id = 'galaReveal';
+  box.setAttribute('role', 'status');
+  const r = Math.random;
+  const fetti = Array.from({ length: 70 }, () => {
+    const a = r() * Math.PI * 2, d = 180 + r() * 420;
+    return `<i class="grFetti" style="--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d * 0.7 + 260).toFixed(0)}px;--r:${(r() * 900 - 450).toFixed(0)}deg;--dl:${(900 + r() * 300).toFixed(0)}ms;width:${(4 + r() * 5).toFixed(1)}px;height:${(7 + r() * 8).toFixed(1)}px;background:${r() < 0.8 ? '#d4b26a' : '#f3ead6'}"></i>`;
+  }).join('');
+  box.innerHTML = `<div class="grEnv"><div class="grBack"></div><div class="grCard"><small>And the theme goes to…</small><b>Gala Night</b><span>Unlocked for this room</span></div><div class="grFront"></div><div class="grSeal"></div></div>${fetti}`;
+  document.body.appendChild(box);
+  let closed = false, did = false;
+  const apply = () => { if (!did) { did = true; done?.(); } }; // the page turns gala behind the card, so closing reveals it
+  setTimeout(apply, 1400);
+  const close = () => {
+    if (closed) return; closed = true;
+    apply();
+    box.classList.add('out');
+    setTimeout(() => box.remove(), 460);
+  };
+  box.addEventListener('click', close);
+  setTimeout(close, 3600);
+}
+$('#siteTitle').addEventListener('click', () => {
+  if (!$('#siteTitle').classList.contains('galaTap')) return;
+  galaUnlock(roomSlug);
+  socket.emit('meta', { theme: 'gala' }); // the envelope opens for everyone when the room's theme changes
+});
 
 // Join screen: new room → pick a theme; existing room → show its name + theme.
 let joinTheme = 'strike', infoT = null, infoReq = 0;
 const JOIN_SUB = $('#joinSub').textContent;
-themePicker($('#joinThemes'), joinTheme, (id) => { joinTheme = id; applyTheme(id); });
+const pickJoinTheme = () => themePicker($('#joinThemes'), joinTheme, (id) => { joinTheme = id; applyTheme(id); joinWords(); }, slugify($('#roomIn').value));
+pickJoinTheme();
+let joinIsNew = false;
+function joinWords() { if (joinIsNew) $('#joinBtn').textContent = joinTheme === 'gala' ? 'Start the ceremony' : 'Start the room'; }
+$('#joinTitle').addEventListener('click', () => {
+  if (!$('#joinTitle').classList.contains('galaTap')) return;
+  $('#joinTitle').classList.remove('galaTap');
+  galaUnlock(slugify($('#roomIn').value));
+  galaReveal(() => { joinTheme = 'gala'; applyTheme('gala'); pickJoinTheme(); joinWords(); });
+});
 async function checkRoom() {
   const raw = $('#roomIn').value.trim(), slug = slugify(raw), req = ++infoReq;
+  $('#joinTitle').classList.remove('galaTap'); joinIsNew = false;
+  if (joinTheme === 'gala' && !galaName(raw)) { joinTheme = 'strike'; pickJoinTheme(); }
   if (!slug) { $('#roomInfo').textContent = ''; $('#joinThemes').hidden = true; $('#joinTitle').textContent = 'groupwatching'; $('#joinBtn').textContent = 'Join room'; joinCrowd = STAND_INS; renderJoinGuys(); return; }
   const info = await fetch('/room-info?room=' + encodeURIComponent(slug)).then((r) => r.json()).catch(() => null);
   if (!info || req !== infoReq) return;
@@ -1470,10 +1587,12 @@ async function checkRoom() {
   } else {
     if (invited) { $('#roomLbl').hidden = false; $('#joinSub').textContent = JOIN_SUB; }
     joinCrowd = STAND_INS; renderJoinGuys();
-    $('#joinBtn').textContent = 'Start the room';
+    joinIsNew = true; joinWords();
     info2.append('New room. Pick its look. You can change it later in Settings.');
+    pickJoinTheme();
     $('#joinThemes').hidden = false;
     $('#joinTitle').textContent = raw;
+    $('#joinTitle').classList.toggle('galaTap', galaName(raw) && joinTheme !== 'gala');
     applyTheme(joinTheme);
   }
 }
@@ -1484,7 +1603,7 @@ let setTheme = null;
 $('#settingsBtn').addEventListener('click', () => {
   $('#roomTitleIn').value = roomMeta.title;
   setTheme = roomMeta.theme;
-  themePicker($('#setThemes'), setTheme, (id) => { setTheme = id; });
+  themePicker($('#setThemes'), setTheme, (id) => { setTheme = id; }, roomSlug);
   $('#hideBrandChk').checked = !!roomMeta.hideBrand;
 });
 $('#roomSave').onclick = () => {
@@ -1584,9 +1703,9 @@ $('#copyLink').onclick = async () => {
   $('#invitePop').hidden = false;
   clearTimeout(invT); invT = setTimeout(() => { $('#invitePop').hidden = true; }, 6000);
   const lbl = $('#copyLink .lblTxt');
-  lbl.textContent = ok ? 'Copied' : 'Invite';
+  lbl.textContent = ok ? 'Copied' : inviteWord();
   $('#copyLink').classList.toggle('done', !!ok);
-  clearTimeout(lbl._t); lbl._t = setTimeout(() => { lbl.textContent = 'Invite'; $('#copyLink').classList.remove('done'); }, 1800);
+  clearTimeout(lbl._t); lbl._t = setTimeout(() => { lbl.textContent = inviteWord(); $('#copyLink').classList.remove('done'); }, 1800);
 };
 
 // ======================================================================
@@ -2085,7 +2204,7 @@ function stageBg() {
   const r = Math.random;
   const dust = Array.from({ length: 70 }, () =>
     `<i style="left:${(r() * 100).toFixed(1)}%;top:${(r() * 100).toFixed(1)}%;--d:${(14 + r() * 16).toFixed(1)}s;--dl:-${(r() * 20).toFixed(1)}s;--dx:${(r() * 60 - 30).toFixed(0)}px;--dy:${(r() * 40 - 20).toFixed(0)}px;--s:${(1 + r() * 2).toFixed(1)}px"></i>`).join('');
-  $('#emptyBg').innerHTML = `<div class="beamGlow"><div class="beam"></div></div><div class="beamDust">${dust}</div><div class="projector"><span></span></div>`;
+  $('#emptyBg').innerHTML = `<div class="beamGlow"><div class="beam"></div></div><div class="beamDust">${dust}</div><div class="projector"><span></span></div><div class="galaCorners"><i></i><i></i><i></i><i></i></div>`;
 }
 stageBg();
 

@@ -762,3 +762,94 @@ kbd.wide { min-width: 48px; }
 }
 @keyframes dust { 0% { transform: translate(0, 0); opacity: .15; } 50% { opacity: .6; } 100% { transform: translate(var(--dx), var(--dy)); opacity: .2; } }
 @keyframes flicker { 0%, 100% { opacity: .6; } 41% { opacity: .55; } 43% { opacity: .63; } 71% { opacity: .57; } }
+
+/* ---------- Gala Night: the secret theme of rooms named "…oscar…" ----------
+   Black, flat gold and one red; Poiret One for signage, tracked Jost caps for labels, square corners.
+   No foil, no gradients on gold, no costumes on the controls: the gold is flat ink. */
+@font-face { font-family: "Poiret One"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/poiret-one-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Jost"; font-style: normal; font-weight: 500; font-display: swap; src: url("fonts/jost-500-latin.woff2") format("woff2"); }
+[data-theme="gala"] { --bg: #0b0a09; --panel: #110f0c; --panel2: #16130f; --head: #0d0b09; --head2: #13110d; --input: #15120e;
+  --border: #29231a; --border2: #3d3322; --btn: #1a1611; --btn-hover: #241e16; --text: #f3ead6; --muted: #a3967c; --accent: #d4b26a; --accent2: #e3c98c; --on-accent: #1a1206;
+  --red: #8e1b22; --display: 'Poiret One', var(--ui); --label: 'Jost', var(--ui); --r-sm: 2px; --r: 2px; --r-lg: 3px; --r-xl: 4px; }
+[data-theme="gala"] * { --tint: transparent; }
+/* labels: tracked caps */
+[data-theme="gala"] :is(#bar .barRight button:not(.icon), #loadBtn, #playGameBtn, #joinBtn, .winHead > .wt, #pickBack, .tile .lbl) {
+  font: 500 10.5px/1 var(--label); letter-spacing: .22em; text-transform: uppercase; }
+[data-theme="gala"] #bar { border-bottom-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+[data-theme="gala"] #siteTitle { font: 400 27px/1.1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+[data-theme="gala"] #brand { font: 500 9.5px var(--label); letter-spacing: .24em; text-transform: uppercase; }
+[data-theme="gala"] .loadBox { border-radius: 2px; border-color: var(--border2); }
+[data-theme="gala"] .loadBox button, [data-theme="gala"] .loadBox select { border-radius: 2px; }
+[data-theme="gala"] #loadBtn { padding: 0 16px; background: var(--red); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { [data-theme="gala"] #loadBtn:hover:not(:disabled) { background: color-mix(in srgb, var(--red) 85%, var(--text)); } }
+[data-theme="gala"] #bar .barRight button:not(.icon) { background: transparent; border-color: var(--border2); color: var(--accent); }
+[data-theme="gala"] #bar button.tog:not(.on) { color: var(--muted); }
+[data-theme="gala"] .winHead > .wt { color: var(--accent); }
+[data-theme="gala"] input, [data-theme="gala"] select { box-shadow: none; }
+[data-theme="gala"] .tile { border-radius: 2px; }
+/* call tiles: the name is plain gold-tinted text on the picture, no plate */
+[data-theme="gala"] .tile .lbl, [data-theme="gala"] .tile:not(.incall) .lbl { height: 26px; padding: 0 9px; background: linear-gradient(transparent, #000a); color: #f3ead6; font-size: 9.5px; text-shadow: 0 1px 2px #000; }
+[data-theme="gala"] .tile .lbl { background: linear-gradient(transparent, #000c); }
+/* empty stage: deco fan and statuette over the title, corner marks instead of the projector */
+.galaMark, .galaCorners { display: none; }
+[data-theme="gala"] .emptyBg > :not(.galaCorners) { display: none; }
+[data-theme="gala"] .galaCorners { display: block; position: absolute; inset: 22px; }
+.galaCorners i { position: absolute; width: 56px; height: 56px; border: 1px solid var(--border2); }
+.galaCorners i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; } .galaCorners i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+.galaCorners i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; } .galaCorners i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+[data-theme="gala"] .galaMark { display: block; position: relative; width: 320px; height: 170px; margin-bottom: 14px; }
+.galaMark svg { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); }
+.galaMark .fan { width: 320px; height: 107px; bottom: 58px; }
+.galaMark .statue { width: 56px; height: 124px; }
+[data-theme="gala"] .emptyHead { gap: 16px; }
+[data-theme="gala"] .emptyHead > b { font: 400 min(58px, 5.4cqw)/1 var(--display); letter-spacing: .14em; color: var(--accent); }
+[data-theme="gala"] .emptyLine { gap: 22px; color: var(--muted); font-size: 15px; }
+[data-theme="gala"] #playGameBtn { height: 40px; padding: 0 26px; background: transparent; border-color: var(--accent); color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { [data-theme="gala"] #playGameBtn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); } }
+[data-theme="gala"] .pickHead h2 { letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+/* join card */
+[data-theme="gala"] #joinTitle { font-size: 36px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+[data-theme="gala"] #joinForm { border-color: var(--border2); }
+[data-theme="gala"] #joinBtn { height: 42px; }
+/* the secret: an "oscar" room's title can be tapped; its gold breathes until the envelope opens */
+.galaTap { cursor: pointer; animation: galaBreathe 3.2s ease-in-out infinite; }
+@keyframes galaBreathe { 0%, 100% { color: var(--text); } 50% { color: #d4b26a; } }
+@media (prefers-reduced-motion: reduce) { .galaTap { animation: none; text-decoration: underline dotted #d4b26a 1px; text-underline-offset: 6px; } }
+
+/* the envelope: "And the theme goes to…" */
+#galaReveal { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #050403e6; cursor: pointer; overflow: hidden;
+  animation: grIn 300ms var(--ease) both; font-family: var(--ui); }
+#galaReveal.out { animation: grOut 450ms var(--ease) forwards; }
+@keyframes grIn { from { opacity: 0; } } @keyframes grOut { to { opacity: 0; } }
+.grEnv { position: relative; width: 460px; height: 300px; }
+.grBack, .grFront { position: absolute; left: 0; right: 0; bottom: 0; height: 240px; }
+.grBack { background: #b8924a; }
+.grFront { background: #d4b26a; clip-path: polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%); }
+.grCard { position: absolute; left: 28px; right: 28px; bottom: 24px; height: 210px; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center;
+  background: #f6efdf; color: #1a1206; animation: grRise 1100ms 350ms cubic-bezier(.16, 1, .3, 1) both; }
+.grCard::before { content: ''; position: absolute; inset: 8px; border: 1px solid #b8924a88; }
+@keyframes grRise { from { transform: translateY(0); } to { transform: translateY(-150px); } }
+.grCard small { font: 500 10.5px var(--label, 'Jost'), sans-serif; letter-spacing: .26em; text-transform: uppercase; color: #7a5e2a; }
+.grCard b { font: 400 44px/1 'Poiret One', serif; letter-spacing: .12em; text-transform: uppercase; }
+.grCard span { font-size: 12.5px; color: #6b5a3c; }
+.grSeal { position: absolute; left: 50%; top: 92px; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; background: #8e1b22; z-index: 2; animation: grSeal 400ms 200ms var(--ease) forwards; }
+@keyframes grSeal { to { transform: scale(.6); opacity: 0; } }
+.grFetti { position: absolute; left: 50%; top: 45%; width: 7px; height: 12px; background: #d4b26a; opacity: 0; pointer-events: none;
+  animation: fetti 2.2s var(--dl) cubic-bezier(.2, .7, .4, 1) forwards; }
+@keyframes fetti { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
+@media (prefers-reduced-motion: reduce) { .grCard { animation: none; transform: translateY(-150px); } .grFetti { display: none; } }
+
+/* the film leader: 3-2-1 before playback starts (Gala Night only), over the player */
+#leader { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; overflow: hidden; background: #0b0a09; color: #f3ead6; animation: ldFlicker 120ms steps(2) infinite; }
+#leader[hidden] { display: none; }
+@keyframes ldFlicker { 50% { background: #0e0c0a; } }
+#leader .ldX, #leader .ldY { position: absolute; background: #d4b26a55; }
+#leader .ldX { left: 0; right: 0; top: 50%; height: 1px; } #leader .ldY { top: 0; bottom: 0; left: 50%; width: 1px; }
+#leader .ldRing { position: relative; width: min(62cqh, 46cqw); aspect-ratio: 1; border-radius: 50%; border: 1px solid #d4b26a; display: grid; place-items: center; }
+#leader .ldRing::before { content: ''; position: absolute; inset: 6%; border-radius: 50%; border: 1px solid #d4b26a88; }
+#leader .ldSweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#d4b26a22 var(--sw), transparent 0); animation: sweep 1s linear infinite; }
+@property --sw { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes sweep { from { --sw: 0deg; } to { --sw: 360deg; } }
+#leader .ldNum { position: relative; font: 400 min(40cqh, 30cqw)/1 'Poiret One', serif; color: #f3ead6; }
+#leader .ldBy { position: absolute; bottom: 7%; left: 0; right: 0; text-align: center; font: 500 10.5px 'Jost', sans-serif; letter-spacing: .26em; text-transform: uppercase; color: #a3967c; }
+@media (prefers-reduced-motion: reduce) { #leader, #leader .ldSweep { animation: none; } }

@@ -94,10 +94,15 @@ const io = new Server(server, { maxHttpBufferSize: 3e6 }); // room-wide subtitle
 const rooms = new Map();
 
 // Room name + theme. Kept after everyone leaves (until the server restarts), so a room keeps its look.
-const THEMES = ['strike', 'cosmic', 'arcade', 'diner', 'maple'];
+const THEMES = ['strike', 'cosmic', 'arcade', 'diner', 'maple', 'gala'];
+const THEME_NAMES = { strike: 'Strike', cosmic: 'Cosmic', arcade: 'Arcade', diner: 'Diner', maple: 'Maple', gala: 'Gala Night' };
+// Gala Night is a secret theme: only a room whose name holds "oscar" may wear it.
+const galaOk = (...names) => names.some((n) => /oscar/i.test(String(n || '')));
+// In Gala Night, play from pause runs a film-leader countdown first, the same for everyone.
+const COUNTDOWN_MS = 3000;
 const roomMeta = new Map(); // slug -> { title, theme }
 const cleanTitle = (t) => String(t || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 48);
-const cleanTheme = (t) => (THEMES.includes(t) ? t : null);
+const cleanTheme = (t, ...names) => (THEMES.includes(t) && (t !== 'gala' || galaOk(...names)) ? t : null);
 function slugify(t) {
   return String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
@@ -149,6 +154,7 @@ function publicState(r, by, reason) {
     held: isHeld(r),
     position: currentPos(r),
     serverTime: Date.now(),
+    countdown: r.countdownUntil > Date.now() ? r.countdownUntil : 0, // Gala Night: playback starts when the leader ends
     bufferingNames: [...r.buffering].map((id) => r.users.get(id)?.name || '?'),
     by,
     reason,
@@ -180,7 +186,7 @@ io.on('connection', (socket) => {
     roomName = slugify(rn) || 'lobby';
     room = getRoom(roomName);
     // first one into an empty room names it and picks its theme (a reconnect sends no title, so it keeps the room as it was)
-    if (!roomMeta.has(roomName) || (room.users.size === 0 && title)) roomMeta.set(roomName, { title: cleanTitle(title) || roomName, theme: cleanTheme(theme) || 'strike' });
+    if (!roomMeta.has(roomName) || (room.users.size === 0 && title)) roomMeta.set(roomName, { title: cleanTitle(title) || roomName, theme: cleanTheme(theme, roomName, title) || 'strike' });
     // Everyone gets their own color, unless they picked their lil guy themselves (then it's kept as is).
     avatar = cleanAvatar(avatar);
     if (!custom) {
@@ -241,6 +247,7 @@ io.on('connection', (socket) => {
     const { media, error } = moderation.checkLoad(raw);
     if (error) return socket.emit('load-error', error);
     room.media = media;
+    stopCountdown(room, roomName);
     if (room.subs) { room.subs = null; io.to(roomName).emit('subs', null); } // new video, old subtitles don't fit
     room.playing = false;
     room.position = 0;
@@ -249,16 +256,34 @@ io.on('connection', (socket) => {
     broadcastState(roomName, room, me(), 'load');
   });
 
+  // Stop a running Gala Night countdown (pause, a new video, the theme changing).
+  const stopCountdown = (r, rn) => {
+    if (!r?.countdown) return;
+    clearTimeout(r.countdown); r.countdown = null; r.countdownUntil = 0;
+    io.to(rn).emit('countdown', null);
+  };
   socket.on('play', (pos) => {
-    if (!room) return;
+    if (!room || room.countdown) return; // a countdown is already running: it will start playback
     freeze(room);
     if (typeof pos === 'number') room.position = pos;
+    if (!room.playing && room.media && roomMeta.get(roomName)?.theme === 'gala') {
+      const r = room, rn = roomName, by = me();
+      r.countdownUntil = Date.now() + COUNTDOWN_MS;
+      r.countdown = setTimeout(() => {
+        r.countdown = null; r.countdownUntil = 0;
+        r.updatedAt = Date.now(); r.playing = true;
+        broadcastState(rn, r, by, 'play');
+      }, COUNTDOWN_MS);
+      io.to(rn).emit('countdown', { until: r.countdownUntil, by });
+      return;
+    }
     room.playing = true;
     broadcastState(roomName, room, me(), 'play');
   });
 
   socket.on('pause', (pos) => {
     if (!room) return;
+    stopCountdown(room, roomName);
     freeze(room);
     if (typeof pos === 'number') room.position = pos;
     room.playing = false;
@@ -541,13 +566,15 @@ io.on('connection', (socket) => {
   socket.on('meta', (m = {}) => {
     if (!room) return;
     const cur = roomMeta.get(roomName);
-    const next = { title: cleanTitle(m.title) || cur.title, theme: cleanTheme(m.theme) || cur.theme, hideBrand: typeof m.hideBrand === 'boolean' ? m.hideBrand : !!cur.hideBrand };
+    const title = cleanTitle(m.title) || cur.title;
+    const next = { title, theme: cleanTheme(m.theme, roomName, title) || (cur.theme === 'gala' && !galaOk(roomName, title) ? 'strike' : cur.theme), hideBrand: typeof m.hideBrand === 'boolean' ? m.hideBrand : !!cur.hideBrand };
     const changes = [];
     if (next.hideBrand !== !!cur.hideBrand) changes.push(next.hideBrand ? 'hid the groupwatching name' : 'showed the groupwatching name');
     if (next.title !== cur.title) changes.push(`renamed the room to “${next.title}”`);
-    if (next.theme !== cur.theme) changes.push(`changed the theme to ${next.theme}`);
+    if (next.theme !== cur.theme) changes.push(`changed the theme to ${THEME_NAMES[next.theme]}`);
     if (!changes.length) return;
     roomMeta.set(roomName, next);
+    if (next.theme !== 'gala') stopCountdown(room, roomName);
     io.to(roomName).emit('meta', next);
     io.to(roomName).emit('chat', { system: true, text: `${me()} ${changes.join(' and ')}`, ts: Date.now() });
   });
@@ -587,7 +614,7 @@ io.on('connection', (socket) => {
     io.to(roomName).emit('chat', { system: true, text: `${name} left`, ts: Date.now() });
     broadcastUsers(roomName, room);
     if (wasHeld && !isHeld(room)) broadcastState(roomName, room, name, 'release');
-    if (room.users.size === 0) rooms.delete(roomName);
+    if (room.users.size === 0) { stopCountdown(room, roomName); rooms.delete(roomName); }
   });
 });
 
