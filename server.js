@@ -423,6 +423,120 @@ io.on('connection', (socket) => {
   });
   socket.on('tt-get', (cb) => { if (room) cb?.(room.tt || {}); });
 
+  // Connect Four: two seats (red drops first), everyone else watches. 7 columns x 6 rows, row 0 at the top.
+  const C4W = 7, C4H = 6;
+  const c4Fresh = (seats = { r: null, w: null }) => ({ board: Array(C4W * C4H).fill(''), turn: 'r', seats, winner: null, line: null, last: -1 });
+  const c4State = () => (room.c4 ||= c4Fresh());
+  const c4Send = () => io.to(roomName).emit('c4', c4State());
+  function c4Line(b, i) {
+    const p = b[i], r0 = (i / C4W) | 0, c0 = i % C4W;
+    for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+      const line = [i];
+      for (const sgn of [1, -1]) {
+        let r = r0 + dr * sgn, c = c0 + dc * sgn;
+        while (r >= 0 && r < C4H && c >= 0 && c < C4W && b[r * C4W + c] === p) { line.push(r * C4W + c); r += dr * sgn; c += dc * sgn; }
+      }
+      if (line.length >= 4) return line;
+    }
+    return null;
+  }
+  socket.on('c4-get', (cb) => { if (room) cb?.(c4State()); });
+  socket.on('c4-sit', (side) => {
+    if (!room || !['r', 'w'].includes(side)) return;
+    const s = c4State();
+    if (s.seats[side]) return;
+    for (const k of ['r', 'w']) if (s.seats[k] === socket.id) s.seats[k] = null;
+    s.seats[side] = socket.id;
+    c4Send();
+  });
+  socket.on('c4-leave', () => {
+    if (!room?.c4) return;
+    for (const k of ['r', 'w']) if (room.c4.seats[k] === socket.id) room.c4.seats[k] = null;
+    c4Send();
+  });
+  socket.on('c4-drop', (col) => {
+    const s = room?.c4;
+    if (!s || s.winner || s.seats[s.turn] !== socket.id || !Number.isInteger(col) || col < 0 || col >= C4W) return;
+    let i = -1;
+    for (let r = C4H - 1; r >= 0; r--) if (!s.board[r * C4W + col]) { i = r * C4W + col; break; }
+    if (i < 0) return; // column full
+    s.board[i] = s.turn; s.last = i;
+    const line = c4Line(s.board, i);
+    if (line) { s.winner = s.turn; s.line = line; }
+    else if (s.board.every(Boolean)) s.winner = 'draw';
+    else s.turn = s.turn === 'r' ? 'w' : 'r';
+    c4Send();
+    if (s.winner === 'draw') io.to(roomName).emit('chat', { system: true, text: 'Connect Four: a draw!', ts: Date.now() });
+    else if (s.winner) io.to(roomName).emit('chat', { system: true, text: `${me()} won at Connect Four!`, ts: Date.now() });
+  });
+  socket.on('c4-new', () => { if (!room) return; room.c4 = c4Fresh(room.c4?.seats); c4Send(); });
+
+  // Minesweeper: one board for the whole room. Mines are placed on the first click (never under it).
+  // A mine ends it for everyone; the room wins when every safe square is open. Mine positions stay on the server until the end.
+  const MS_LEVELS = { easy: [9, 9, 10], medium: [16, 16, 40], hard: [30, 16, 99] }; // width, height, mines
+  const msFresh = (level = 'easy') => { const [w, h, mines] = MS_LEVELS[level]; return { level, w, h, mines, mine: null, open: {}, flags: {}, over: null, won: false }; };
+  const msPublic = () => {
+    const m = (room.ms ||= msFresh());
+    return { level: m.level, w: m.w, h: m.h, mines: m.mines, open: m.open, flags: m.flags, over: m.over, won: m.won,
+      shown: m.over || m.won ? [...m.mine] : null }; // every mine shows once it's over
+  };
+  const msSend = () => io.to(roomName).emit('ms', msPublic());
+  const msAround = (m, i) => {
+    const r = (i / m.w) | 0, c = i % m.w, out = [];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      if (!dr && !dc) continue;
+      const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && rr < m.h && cc >= 0 && cc < m.w) out.push(rr * m.w + cc);
+    }
+    return out;
+  };
+  function msOpen(m, start) {
+    const stack = [start];
+    while (stack.length) {
+      const i = stack.pop();
+      if (m.open[i] != null || m.flags[i]) continue;
+      const n = msAround(m, i).filter((k) => m.mine.has(k)).length;
+      m.open[i] = n;
+      if (n === 0) stack.push(...msAround(m, i));
+    }
+  }
+  function msReveal(i) {
+    const m = room.ms;
+    if (m.mine.has(i)) { m.over = { i, uid: socket.id }; return; }
+    msOpen(m, i);
+    if (Object.keys(m.open).length === m.w * m.h - m.mines) m.won = true;
+  }
+  const msCell = (i) => { const m = room?.ms; return m && !m.over && !m.won && Number.isInteger(i) && i >= 0 && i < m.w * m.h ? m : null; };
+  socket.on('ms-get', (cb) => { if (room) cb?.(msPublic()); });
+  socket.on('ms-open', (i) => {
+    const m = msCell(i); if (!m || m.flags[i]) return;
+    if (!m.mine) { // first click: place the mines away from it and its neighbours
+      const safe = new Set([i, ...msAround(m, i)]), spots = [];
+      for (let k = 0; k < m.w * m.h; k++) if (!safe.has(k)) spots.push(k);
+      for (let k = spots.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [spots[k], spots[j]] = [spots[j], spots[k]]; }
+      m.mine = new Set(spots.slice(0, m.mines));
+    }
+    if (m.open[i] != null) { // an open number whose flags are all placed: open the rest around it
+      const near = msAround(m, i);
+      if (m.open[i] === 0 || near.filter((k) => m.flags[k]).length !== m.open[i]) return;
+      for (const k of near) if (!m.flags[k] && m.open[k] == null && !m.over) msReveal(k);
+    } else msReveal(i);
+    msSend();
+    if (m.over) io.to(roomName).emit('chat', { system: true, text: `💥 ${me()} hit a mine. Minesweeper over.`, ts: Date.now() });
+    else if (m.won) io.to(roomName).emit('chat', { system: true, text: `Minesweeper cleared together (${m.level})!`, ts: Date.now() });
+  });
+  socket.on('ms-flag', (i) => {
+    const m = msCell(i); if (!m || m.open[i] != null) return;
+    if (m.flags[i]) delete m.flags[i]; else m.flags[i] = socket.id;
+    msSend();
+  });
+  socket.on('ms-new', (level) => {
+    if (!room) return;
+    room.ms = msFresh(MS_LEVELS[level] ? level : 'easy');
+    msSend();
+    io.to(roomName).emit('chat', { system: true, text: `${me()} started a new ${room.ms.level} minesweeper`, ts: Date.now() });
+  });
+
   // Rename the room / change its theme: applies to everyone in it.
   socket.on('meta', (m = {}) => {
     if (!room) return;
@@ -468,6 +582,7 @@ io.on('connection', (socket) => {
     room.users.delete(socket.id);
     if (room.ck) { let freed = false; for (const k of ['b', 'r']) if (room.ck.seats[k] === socket.id) { room.ck.seats[k] = null; freed = true; } if (freed) io.to(roomName).emit('ck', room.ck); }
     if (room.tt?.[socket.id]) { delete room.tt[socket.id]; io.to(roomName).emit('tt', room.tt); }
+    if (room.c4) { let freed = false; for (const k of ['r', 'w']) if (room.c4.seats[k] === socket.id) { room.c4.seats[k] = null; freed = true; } if (freed) io.to(roomName).emit('c4', room.c4); }
     socket.to(roomName).emit('rtc-left', socket.id);
     io.to(roomName).emit('chat', { system: true, text: `${name} left`, ts: Date.now() });
     broadcastUsers(roomName, room);

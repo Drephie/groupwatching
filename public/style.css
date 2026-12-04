@@ -205,17 +205,55 @@ button.tog.dev:not(.on)::after { content: ''; position: absolute; left: 50%; top
 .emptyHead > b { font: 400 30px/1 var(--display); color: #ececee; }
 .emptyLine { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; font-size: 14px; color: #a3a9b6; pointer-events: auto; }
 #empty.playing .emptyLine { display: none; }
-#empty.playing .emptyHead > b { font-size: 22px; }
-.gameMenuWrap { position: relative; display: inline-block; }
+#empty.playing .emptyHead { display: none; } /* a game is open: the tabs say what's on */
 #playGameBtn { height: 34px; padding: 0 16px; font-size: 13.5px; font-weight: 600; }
-#gameMenu { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 5; display: grid; gap: 2px; min-width: 240px; padding: 6px;
-  background: var(--panel); border: 1px solid var(--border2); border-radius: var(--r-lg); box-shadow: 0 18px 40px -12px #000c; text-align: left; }
-#gameMenu[hidden] { display: none; }
-#gameMenu button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; width: 100%; height: auto; padding: 9px 12px; border: none; background: transparent; border-radius: var(--r); text-align: left; }
-#gameMenu button b { font: 600 14px/1.2 var(--ui); color: var(--text); }
-#gameMenu button small { font-size: 12px; color: var(--muted); }
-#gameMenu button:focus-visible { box-shadow: var(--ring); }
-@media (hover: hover) and (pointer: fine) { #gameMenu button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); } }
+/* game picker: its own screen on the empty stage */
+#empty.picking .emptyHead { display: none; }
+#gamePick { display: grid; justify-items: center; gap: 22px; pointer-events: auto; width: fit-content; max-width: calc(100cqw - 32px); }
+#gamePick[hidden] { display: none; }
+.pickHead { position: relative; display: grid; place-items: center; width: 100%; }
+.pickHead h2 { margin: 0; font: 400 30px/1 var(--display); color: #ececee; }
+.pickBack { position: absolute; left: 0; top: 50%; transform: translateY(-50%); background: transparent; border-color: transparent; color: #a3a9b6; }
+.pickBack svg.i { width: 16px; height: 16px; }
+@media (hover: hover) and (pointer: fine) { .pickBack:hover:not(:disabled) { transform: translateY(-50%); background: #ffffff14; color: #fff; } }
+.pickGrid { display: grid; grid-template-columns: repeat(5, 172px); justify-content: center; gap: 12px; }
+@container (max-width: 960px) { .pickGrid { grid-template-columns: repeat(3, 172px); } }
+.pickCard { display: grid; justify-items: start; align-content: start; gap: 3px; height: auto; padding: 10px 10px 14px; text-align: left; white-space: normal;
+  background: var(--panel); border: 1px solid var(--border2); border-radius: var(--r-lg); color: var(--text);
+  transition: transform 180ms var(--ease), border-color 150ms var(--ease), box-shadow 180ms var(--ease); }
+.pickCard .thumb { display: block; width: 100%; aspect-ratio: 3 / 2; margin-bottom: 8px; border-radius: var(--r); background: var(--input); }
+.pickCard .thumb svg { display: block; width: 100%; height: 100%; }
+.pickCard b { padding: 0 4px; font: 600 14px/1.25 var(--ui); }
+.pickCard small { padding: 0 4px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) {
+  .pickCard:hover:not(:disabled) { background: var(--panel); border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 14px 30px -14px #000c; }
+}
+.pickCard:active:not(:disabled) { transform: translateY(-1px) scale(.99); }
+@media (prefers-reduced-motion: no-preference) {
+  #gamePick:not([hidden]) .pickCard { animation: pickIn 320ms var(--ease) both; }
+  #gamePick .pickCard:nth-child(2) { animation-delay: 30ms; } #gamePick .pickCard:nth-child(3) { animation-delay: 60ms; }
+  #gamePick .pickCard:nth-child(4) { animation-delay: 90ms; } #gamePick .pickCard:nth-child(5) { animation-delay: 120ms; }
+}
+@keyframes pickIn { from { opacity: 0; transform: translateY(8px); } }
+/* card previews: theme roles, plus the game's own piece colours */
+.thumb .tb { fill: var(--panel); stroke: var(--border2); stroke-width: 1.5; }
+.thumb .tl { stroke: var(--border2); stroke-width: 1; fill: none; }
+.thumb .tl2 { stroke: var(--text); stroke-width: 1.6; stroke-linecap: round; }
+.thumb .ta { fill: var(--accent); }
+.thumb rect.ta { fill: color-mix(in srgb, var(--accent) 30%, transparent); }
+.thumb path.ta { fill: var(--accent); }
+.thumb .tt { font: 700 11px var(--ui); fill: var(--muted); text-anchor: middle; }
+.thumb .tt.on { fill: var(--text); }
+.thumb .tc { fill: var(--btn-hover); }
+.thumb .to { fill: var(--panel); }
+.thumb .n1 { fill: #6aa7ff; } .thumb .n2 { fill: #4fc98a; }
+.thumb .tdk { fill: color-mix(in srgb, var(--panel) 75%, #000); } .thumb .tlt { fill: color-mix(in srgb, var(--panel) 70%, #fff 6%); }
+.thumb .tr { fill: #ff4d5e; } .thumb .tw { fill: #f1ead8; } .thumb .th { fill: var(--input); }
+.thumb .tb2 { fill: var(--border2); }
+.thumb .tp1 rect { fill: #b06bff; } .thumb .tp2 rect { fill: #ff8a3d; } .thumb .tp3 rect { fill: #35c8ff; }
+#gameTabs .gameAll { display: flex; gap: 4px; padding: 0 12px 0 8px; }
+#gameTabs .gameAll svg { width: 14px; height: 14px; }
+#gameTabs .tabSep { width: 1px; margin: 6px 2px; background: var(--border2); }
 #gameTabs[hidden] { display: none; }
 #gameTabs .gameClose { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; margin-left: 2px; }
 #gameTabs .gameClose svg { width: 14px; height: 14px; }
@@ -574,7 +612,7 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 #playerBox { container-type: size; }
 #empty .game { display: flex; gap: 20px; align-items: center; pointer-events: auto; color: #eef2fb; }
 #empty .game[hidden] { display: none; }
-.sdkGrid { --s: min(400px, calc(100cqh - 150px)); width: var(--s); height: var(--s); display: grid; grid-template-columns: repeat(9, 1fr);
+.sdkGrid { --s: min(440px, calc(100cqh - 110px)); width: var(--s); height: var(--s); display: grid; grid-template-columns: repeat(9, 1fr);
   background: var(--panel); border: 2px solid var(--border2); border-radius: var(--r); overflow: hidden; outline: none; }
 .sdkGrid:focus-visible { box-shadow: var(--ring); }
 .sdkGrid .c { display: grid; place-items: center; min-width: 0; font: 600 calc(var(--s) / 9 * .5)/1 var(--ui); font-variant-numeric: tabular-nums;
@@ -610,7 +648,7 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 @keyframes sdkFlash { 0%, 60% { background: color-mix(in srgb, #ff4d4d 55%, transparent); } }
 .sdkGrid.over { opacity: .55; }
 /* checkers */
-.ckBoard { --s: min(400px, calc(100cqh - 150px)); width: var(--s); height: var(--s); display: grid; grid-template-columns: repeat(8, 1fr); border: 2px solid var(--border2); border-radius: var(--r); overflow: hidden; }
+.ckBoard { --s: min(440px, calc(100cqh - 110px)); width: var(--s); height: var(--s); display: grid; grid-template-columns: repeat(8, 1fr); border: 2px solid var(--border2); border-radius: var(--r); overflow: hidden; }
 .ckBoard .q { position: relative; display: grid; place-items: center; background: color-mix(in srgb, var(--panel) 70%, #fff 6%); }
 .ckBoard .q.d { background: color-mix(in srgb, var(--panel) 75%, #000); cursor: default; }
 .ckBoard .q.hint::after { content: ''; width: 28%; height: 28%; border-radius: 50%; background: var(--accent); opacity: .75; }
@@ -620,7 +658,7 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 .ckBoard .p.r { background: #ff4d5e; color: #5a0010; }
 .ckBoard .p.b { background: #f1ead8; color: #8a5a00; }
 .ckBoard .q.mine { cursor: pointer; }
-.ckSeat { display: grid; gap: 4px; padding: 8px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--border2); font-size: 12.5px; }
+.ckSeat { display: grid; gap: 4px; padding: 8px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--border2); font-size: 12.5px; color: var(--text); } /* on the panel, not the black stage: theme text (Maple is light) */
 .ckSeat.turn { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 #empty .ckSeat b { font: 700 13px/1.2 var(--ui); color: var(--text); }
 .ckSeat .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
@@ -638,3 +676,46 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 .ttBoard i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .ttBoard span { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
 #rain .x2 { font-size: 2em; } #rain em { font-style: italic; } #rain strong { -webkit-text-stroke-width: 3px; }
+
+/* connect four: red drops first; pieces share checkers' red and white */
+.c4Board { --cs: min(60px, calc((100cqh - 110px) / 6)); display: grid; grid-template-columns: repeat(7, var(--cs)); gap: 0; padding: 6px;
+  background: var(--border2); border-radius: var(--r-lg); }
+.c4Board .c { position: relative; display: grid; place-items: center; width: var(--cs); height: var(--cs); }
+.c4Board .c::before { content: ''; position: absolute; inset: 12%; border-radius: 50%; background: color-mix(in srgb, var(--bg) 85%, #000); box-shadow: inset 0 2px 4px #0008; }
+.c4Board.canDrop .c { cursor: pointer; }
+.c4Board.canDrop .c.hov::before { box-shadow: inset 0 2px 4px #0008, 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.c4Board .disc { position: relative; z-index: 1; width: 76%; height: 76%; border-radius: 50%; box-shadow: inset 0 -3px 0 #0004, inset 0 2px 0 #fff3; }
+.c4Board .disc.r { background: #ff4d5e; }
+.c4Board .disc.w { background: #f1ead8; }
+.c4Board .disc.ghost { opacity: .35; box-shadow: none; }
+.c4Board .disc.win { box-shadow: 0 0 0 3px var(--text), inset 0 -3px 0 #0004; }
+@media (prefers-reduced-motion: no-preference) {
+  .c4Board .disc.drop { animation: c4Drop calc(160ms + var(--row) * 45ms) cubic-bezier(.55, 0, 1, .45); }
+}
+@keyframes c4Drop { from { transform: translateY(calc(var(--row) * -100% * 1.32)); } }
+.ckSeat .dot.r { background: #ff4d5e; } .ckSeat .dot.w { background: #f1ead8; }
+
+/* minesweeper: one board for the room; flags in the flagger's colour */
+.msBoard { --cs: max(14px, min(30px, calc((100cqh - 110px) / var(--h) - 2px), calc((100cqw - 250px) / var(--w) - 2px)));
+  display: grid; grid-template-columns: repeat(var(--w), var(--cs)); gap: 2px; padding: 6px; background: var(--panel); border: 1px solid var(--border2);
+  border-radius: var(--r-lg); user-select: none; }
+.msBoard .m { display: grid; place-items: center; width: var(--cs); height: var(--cs); border-radius: 4px; background: var(--btn-hover); cursor: pointer;
+  font: 700 calc(var(--cs) * .55)/1 var(--ui); font-variant-numeric: tabular-nums; box-shadow: inset 0 -2px 0 #0003; }
+@media (hover: hover) and (pointer: fine) { .msBoard:not(.done) .m:not(.o):hover { background: color-mix(in srgb, var(--btn-hover) 80%, var(--accent)); } }
+.msBoard .m.o { background: transparent; box-shadow: none; cursor: default; }
+.msBoard .m.o.n1, .msBoard .m.o.n2, .msBoard .m.o.n3, .msBoard .m.o.n4, .msBoard .m.o.n5, .msBoard .m.o.n6, .msBoard .m.o.n7, .msBoard .m.o.n8 { cursor: pointer; }
+.msBoard .n1 { color: color-mix(in srgb, #5b9cff 80%, var(--text)); } .msBoard .n2 { color: color-mix(in srgb, #3fbf7f 80%, var(--text)); }
+.msBoard .n3 { color: color-mix(in srgb, #ff6464 80%, var(--text)); } .msBoard .n4 { color: color-mix(in srgb, #a77bff 80%, var(--text)); }
+.msBoard .n5 { color: color-mix(in srgb, #ff9a3d 80%, var(--text)); } .msBoard .n6 { color: color-mix(in srgb, #2fc6c6 80%, var(--text)); }
+.msBoard .n7 { color: var(--text); } .msBoard .n8 { color: var(--muted); }
+.msBoard .m svg { width: 72%; height: 72%; }
+.msBoard .m.f { color: var(--text); }
+.msBoard .m.mine { background: transparent; box-shadow: none; }
+.msBoard .m.mine svg { fill: var(--muted); stroke: var(--muted); }
+.msBoard .m.boom { background: #ff4d5e; }
+.msBoard .m.boom svg { fill: #2a0008; stroke: #2a0008; }
+.msBoard .m.wrong { opacity: .45; }
+.msBoard.done .m { cursor: default; }
+.msCount { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 10px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--border2); }
+.msCount span { font-size: 12px; color: var(--muted); }
+.msCount b { font: 700 20px/1 var(--ui); font-variant-numeric: tabular-nums; color: var(--text); }

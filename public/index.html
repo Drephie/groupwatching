@@ -107,17 +107,22 @@
           <div id="empty">
             <div class="emptyHead">
               <b>Nothing is playing</b>
-              <p class="emptyLine">Load a link above, or
-                <span class="gameMenuWrap"><button type="button" id="playGameBtn" class="pri" aria-haspopup="menu" aria-expanded="false">Play a game</button>
-                  <span id="gameMenu" role="menu" hidden>
-                    <button type="button" role="menuitem" data-g="sudoku"><b>Sudoku</b><small>Everyone fills the same grid</small></button>
-                    <button type="button" role="menuitem" data-g="checkers"><b>Checkers</b><small>Two players, the rest watch</small></button>
-                    <button type="button" role="menuitem" data-g="tetris"><b>Tetris</b><small>Your own board, shared scores</small></button>
-                  </span>
-                </span>
-              </p>
+              <p class="emptyLine">Load a link above, or <button type="button" id="playGameBtn" class="pri">Play a game</button></p>
             </div>
-            <div id="gameTabs" role="tablist" aria-label="Games" hidden><button type="button" role="tab" data-g="sudoku" aria-selected="true">Sudoku</button><button type="button" role="tab" data-g="checkers" aria-selected="false">Checkers</button><button type="button" role="tab" data-g="tetris" aria-selected="false">Tetris</button><button type="button" class="gameClose" id="gameClose" aria-label="Close the game" title="Close the game"><svg class="i"><use href="#i-x"/></svg></button></div>
+            <section id="gamePick" hidden aria-labelledby="gamePickTitle">
+              <div class="pickHead">
+                <button type="button" id="pickBack" class="pickBack"><svg class="i"><use href="#i-left"/></svg>Back</button>
+                <h2 id="gamePickTitle">Pick a game</h2>
+              </div>
+              <div class="pickGrid" id="pickGrid">
+                <button type="button" class="pickCard" data-g="sudoku"><span class="thumb" data-thumb="sudoku"></span><b>Sudoku</b><small>Everyone, one grid</small></button>
+                <button type="button" class="pickCard" data-g="minesweeper"><span class="thumb" data-thumb="minesweeper"></span><b>Minesweeper</b><small>Everyone, one board</small></button>
+                <button type="button" class="pickCard" data-g="checkers"><span class="thumb" data-thumb="checkers"></span><b>Checkers</b><small>2 players, rest watch</small></button>
+                <button type="button" class="pickCard" data-g="connect4"><span class="thumb" data-thumb="connect4"></span><b>Connect Four</b><small>2 players, rest watch</small></button>
+                <button type="button" class="pickCard" data-g="tetris"><span class="thumb" data-thumb="tetris"></span><b>Tetris</b><small>Own board, shared scores</small></button>
+              </div>
+            </section>
+            <div id="gameTabs" role="tablist" aria-label="Games" hidden><button type="button" class="gameAll" id="gameAll" title="All games"><svg class="i"><use href="#i-left"/></svg>Games</button><span class="tabSep"></span><button type="button" role="tab" data-g="sudoku" aria-selected="true">Sudoku</button><button type="button" role="tab" data-g="minesweeper" aria-selected="false">Minesweeper</button><button type="button" role="tab" data-g="checkers" aria-selected="false">Checkers</button><button type="button" role="tab" data-g="connect4" aria-selected="false">Connect Four</button><button type="button" role="tab" data-g="tetris" aria-selected="false">Tetris</button><button type="button" class="gameClose" id="gameClose" aria-label="Close the game" title="Close the game"><svg class="i"><use href="#i-x"/></svg></button></div>
             <div id="sudoku" class="game" hidden>
               <div class="sdkGrid" id="sdkGrid" tabindex="0" role="grid" aria-label="Shared sudoku: pick a cell, then type a number"></div>
               <div class="sdkSide">
@@ -135,6 +140,25 @@
                 <div class="ckSeat" id="ckSeatB"></div>
                 <button type="button" id="ckNew">New game</button>
                 <p class="sdkInfo" id="ckInfo"></p>
+              </div>
+            </div>
+            <div id="minesweeper" class="game" hidden>
+              <div class="msBoard" id="msBoard" role="grid" aria-label="Shared minesweeper: click opens, right-click flags"></div>
+              <div class="sdkSide">
+                <div class="msCount" id="msCount" aria-live="polite"></div>
+                <div class="seg" id="msLevel" role="group" aria-label="Board size"><button type="button" data-l="easy">Easy</button><button type="button" data-l="medium">Medium</button><button type="button" data-l="hard">Hard</button></div>
+                <button type="button" id="msNew">New board</button>
+                <p class="sdkInfo" id="msInfo"></p>
+                <p class="sdkInfo">Click opens · right-click flags · click a number to open around it</p>
+              </div>
+            </div>
+            <div id="connect4" class="game" hidden>
+              <div class="c4Board" id="c4Board" role="grid" aria-label="Connect Four: click a column to drop"></div>
+              <div class="sdkSide">
+                <div class="ckSeat" id="c4SeatR"></div>
+                <div class="ckSeat" id="c4SeatW"></div>
+                <button type="button" id="c4New">New game</button>
+                <p class="sdkInfo" id="c4Info"></p>
               </div>
             </div>
             <div id="tetris" class="game" hidden>

@@ -2072,30 +2072,142 @@ setInterval(() => { if (TT.score !== TT.sentScore) { TT.sentScore = TT.score; so
 requestAnimationFrame(ttTick);
 TT.grid = Array.from({ length: 20 }, () => Array(10).fill(''));
 
-// ---- games: none shown until someone picks one from "Play a game"; tabs switch, × closes
-let gameTab = null;
-const GAMES = ['sudoku', 'checkers', 'tetris'];
+// ======================================================================
+// Connect Four: two seats (red drops first), the server checks every move
+// ======================================================================
+const C4 = { board: [], turn: 'r', seats: { r: null, w: null }, winner: null, line: null, last: -1, hov: -1, seen: -1 };
+const c4Board = $('#c4Board');
+const c4Side = () => (C4.seats.r === myId ? 'r' : C4.seats.w === myId ? 'w' : null);
+const C4_NAME = { r: 'Red', w: 'White' };
+function c4Fetch() { socket.emit('c4-get', (st) => { if (st) { Object.assign(C4, st); C4.seen = C4.last; c4Render(); } }); }
+const c4Landing = (col) => { for (let r = 5; r >= 0; r--) if (!C4.board[r * 7 + col]) return r * 7 + col; return -1; };
+function c4Render() {
+  if (!C4.board.length) return;
+  const me = c4Side(), myTurn = me && C4.turn === me && !C4.winner;
+  const ghost = myTurn && C4.hov >= 0 ? c4Landing(C4.hov) : -1;
+  c4Board.classList.toggle('canDrop', !!myTurn);
+  c4Board.innerHTML = '';
+  for (let i = 0; i < 42; i++) {
+    const c = document.createElement('div');
+    c.className = 'c'; c.dataset.col = i % 7;
+    if (C4.hov === i % 7 && myTurn) c.classList.add('hov');
+    const p = C4.board[i] || (i === ghost ? me : '');
+    if (p) {
+      const d = document.createElement('i');
+      d.className = 'disc ' + p + (i === ghost ? ' ghost' : '') + (C4.line?.includes(i) ? ' win' : '');
+      if (i === C4.last && C4.last !== C4.seen) { d.classList.add('drop'); d.style.setProperty('--row', ((i / 7) | 0) + 1); }
+      c.appendChild(d);
+    }
+    c4Board.appendChild(c);
+  }
+  C4.seen = C4.last;
+  for (const [side, el] of [['r', $('#c4SeatR')], ['w', $('#c4SeatW')]]) {
+    const uid = C4.seats[side], u = users.find((x) => x.id === uid);
+    el.classList.toggle('turn', C4.turn === side && !C4.winner);
+    el.innerHTML = `<div><span class="dot ${side}"></span>${C4_NAME[side]}: <b></b></div>`;
+    el.querySelector('b').textContent = uid ? (u?.name || 'Someone') : 'empty';
+    const btn = document.createElement('button'); btn.type = 'button';
+    if (!uid && !me) { btn.textContent = 'Sit here'; btn.onclick = () => socket.emit('c4-sit', side); el.appendChild(btn); }
+    else if (uid === myId) { btn.textContent = 'Stand up'; btn.onclick = () => socket.emit('c4-leave'); el.appendChild(btn); }
+  }
+  const seated = C4.seats.r && C4.seats.w;
+  $('#c4Info').textContent = C4.winner === 'draw' ? 'A draw. The board is full.' : C4.winner ? `${C4_NAME[C4.winner]} wins!`
+    : !seated ? 'Two players needed. Everyone else watches.' : myTurn ? 'Your turn: click a column.' : `${C4_NAME[C4.turn]} to drop`;
+}
+c4Board.addEventListener('pointermove', (e) => { const c = e.target.closest('.c'); const col = c ? +c.dataset.col : -1; if (col !== C4.hov) { C4.hov = col; c4Render(); } });
+c4Board.addEventListener('pointerleave', () => { C4.hov = -1; c4Render(); });
+c4Board.addEventListener('click', (e) => {
+  const c = e.target.closest('.c'); if (!c) return;
+  const me = c4Side(); if (!me || C4.turn !== me || C4.winner) return;
+  socket.emit('c4-drop', +c.dataset.col);
+});
+$('#c4New').onclick = () => { if (!C4.winner && C4.board.some(Boolean) && C4.seats.r && C4.seats.w && !confirm('Start over? This game is lost.')) return; socket.emit('c4-new'); };
+socket.on('c4', (st) => { Object.assign(C4, st); c4Render(); });
+
+// ======================================================================
+// Minesweeper: one board for the room. Click opens, right-click flags (in your colour).
+// ======================================================================
+const MS = { level: 'easy', w: 9, h: 9, mines: 10, open: {}, flags: {}, over: null, won: false, shown: null, pick: 'easy' };
+const msBoard = $('#msBoard');
+const MINE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2 19 19M5 19l2.8-2.8M16.2 7.8 19 5" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const flagSvg = (col) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.5 4.5 18 8.5 7.5 12.5z" fill="${col}"/></svg>`;
+function msFetch() { socket.emit('ms-get', (st) => { if (st) { Object.assign(MS, st); MS.pick = st.level; msRender(); } }); }
+function msRender() {
+  msBoard.style.setProperty('--w', MS.w); msBoard.style.setProperty('--h', MS.h);
+  const mines = new Set(MS.shown || []), done = !!(MS.over || MS.won);
+  msBoard.classList.toggle('done', done);
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < MS.w * MS.h; i++) {
+    const c = document.createElement('div'); c.className = 'm'; c.dataset.i = i;
+    const n = MS.open[i], f = MS.flags[i];
+    if (n != null) { c.classList.add('o'); if (n) { c.textContent = n; c.classList.add('n' + n); } }
+    else if (done && mines.has(i) && !f) { c.classList.add('mine'); if (MS.over?.i === i) c.classList.add('boom'); c.innerHTML = MINE_SVG; }
+    else if (f) { c.classList.add('f'); if (done && MS.shown && !mines.has(i)) c.classList.add('wrong'); c.innerHTML = flagSvg(colorOf(f) || 'var(--accent)'); }
+    frag.appendChild(c);
+  }
+  msBoard.replaceChildren(frag);
+  const flags = Object.keys(MS.flags).length;
+  $('#msCount').innerHTML = `<span>Mines left</span><b>${Math.max(0, MS.mines - flags)}</b>`;
+  $('#msLevel').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.l === MS.pick));
+  const by = MS.over && (users.find((u) => u.id === MS.over.uid)?.name || 'Someone');
+  $('#msInfo').textContent = MS.over ? `${by} hit a mine. Start a new board to try again.` : MS.won ? 'Cleared together!' : !Object.keys(MS.open).length ? 'The first click is always safe.' : '';
+}
+msBoard.addEventListener('click', (e) => { const c = e.target.closest('.m'); if (c && !MS.over && !MS.won) socket.emit(e.shiftKey ? 'ms-flag' : 'ms-open', +c.dataset.i); });
+msBoard.addEventListener('contextmenu', (e) => { const c = e.target.closest('.m'); e.preventDefault(); if (c && !MS.over && !MS.won) socket.emit('ms-flag', +c.dataset.i); });
+$('#msLevel').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { MS.pick = b.dataset.l; msRender(); } });
+$('#msNew').onclick = () => {
+  if (!MS.over && !MS.won && Object.keys(MS.open).length && !confirm('Start a new board? This one is lost for everyone.')) return;
+  socket.emit('ms-new', MS.pick);
+};
+socket.on('ms', (st) => { Object.assign(MS, st); msRender(); });
+
+// ======================================================================
+// Games on the empty screen: "Play a game" opens the picker (its own screen); a picked game shows with tabs above it.
+// ======================================================================
+let gameTab = null, pickFrom = null;
+const GAMES = ['sudoku', 'minesweeper', 'checkers', 'connect4', 'tetris'];
+// small previews on the picker cards (theme colours via CSS classes)
+const THUMBS = {
+  sudoku: '<rect class="tb" x="20" y="4" width="56" height="56" rx="3"/><path class="tl" d="M38.7 4v56M57.3 4v56M20 22.7h56M20 41.3h56"/><rect class="ta" x="39.7" y="23.7" width="16.6" height="16.6" rx="2"/><text x="29.3" y="17" class="tt">5</text><text x="48" y="36" class="tt on">7</text><text x="66.6" y="54.6" class="tt">3</text><text x="29.3" y="54.6" class="tt">9</text>',
+  minesweeper: [0, 1, 2, 3].flatMap((c) => [0, 1, 2].map((r) => {
+    const x = 10 + c * 20, y = 4 + r * 20, open = (c + r) % 3 !== 0 && !(c === 3 && r === 0);
+    const num = { '1,1': '1', '2,1': '2', '1,2': '1' }[`${c},${r}`];
+    return `<rect class="${open ? 'to' : 'tc'}" x="${x}" y="${y}" width="18" height="18" rx="3"/>` + (num ? `<text x="${x + 9}" y="${y + 13.5}" class="tt n${num}">${num}</text>` : '');
+  })).join('') + '<path class="tl2" d="M76 8v11"/><path class="ta" d="M76.5 8.5 84 11.5 76.5 14.5z"/>',
+  checkers: [0, 1, 2, 3, 4].flatMap((c) => [0, 1, 2].map((r) => `<rect class="${(c + r) % 2 ? 'tdk' : 'tlt'}" x="${8 + c * 16}" y="${8 + r * 16}" width="16" height="16"/>`)).join('') +
+    '<circle class="tr" cx="32" cy="16" r="5.5"/><circle class="tw" cx="48" cy="48" r="5.5"/><circle class="tw" cx="64" cy="16" r="5.5"/><circle class="tr" cx="16" cy="48" r="5.5"/>',
+  connect4: '<rect class="tb2" x="14" y="6" width="68" height="54" rx="6"/>' + [0, 1, 2, 3, 4].flatMap((c) => [0, 1, 2, 3].map((r) => {
+    const p = { '1,3': 'tr', '2,3': 'tw', '2,2': 'tr', '3,3': 'tr', '3,2': 'tw', '3,1': 'tr', '4,3': 'tw' }[`${c},${r}`] || 'th';
+    return `<circle class="${p}" cx="${23 + c * 12.5}" cy="${15.5 + r * 12.5}" r="5"/>`;
+  })).join(''),
+  tetris: '<g class="tp1"><rect x="22" y="22" width="12" height="12" rx="2"/><rect x="34" y="22" width="12" height="12" rx="2"/><rect x="46" y="22" width="12" height="12" rx="2"/><rect x="34" y="10" width="12" height="12" rx="2"/></g>' +
+    '<g class="tp2"><rect x="22" y="46" width="12" height="12" rx="2"/><rect x="34" y="46" width="12" height="12" rx="2"/><rect x="46" y="46" width="12" height="12" rx="2"/><rect x="58" y="34" width="12" height="12" rx="2"/><rect x="58" y="46" width="12" height="12" rx="2"/></g>' +
+    '<g class="tp3"><rect x="62" y="6" width="12" height="12" rx="2"/><rect x="62" y="18" width="12" height="12" rx="2"/></g>',
+};
+for (const t of document.querySelectorAll('[data-thumb]')) t.innerHTML = `<svg viewBox="0 0 96 64" aria-hidden="true">${THUMBS[t.dataset.thumb]}</svg>`;
 function setGame(g) {
   gameTab = GAMES.includes(g) ? g : null;
+  if (gameTab) setPicker(false);
   $('#empty').classList.toggle('playing', !!gameTab);
   $('#gameTabs').hidden = !gameTab;
   for (const b of $('#gameTabs').querySelectorAll('[role=tab]')) b.setAttribute('aria-selected', String(b.dataset.g === gameTab));
   for (const id of GAMES) $('#' + id).hidden = id !== gameTab;
-  if (gameTab === 'sudoku') sdkRender(); else if (gameTab === 'checkers') ckRender(); else if (gameTab === 'tetris') ttUi();
+  ({ sudoku: sdkRender, minesweeper: msRender, checkers: ckRender, connect4: c4Render, tetris: ttUi })[gameTab]?.();
 }
-$('#gameTabs').addEventListener('click', (e) => { const b = e.target.closest('[role=tab]'); if (b) setGame(b.dataset.g); });
-$('#gameClose').onclick = () => { setGame(null); $('#playGameBtn').focus(); };
-const gameMenu = $('#gameMenu');
-function setGameMenu(open) {
-  gameMenu.hidden = !open; $('#playGameBtn').setAttribute('aria-expanded', String(open));
-  if (open) gameMenu.querySelector('button').focus();
+function setPicker(open, focusCard = true) {
+  $('#gamePick').hidden = !open;
+  $('#empty').classList.toggle('picking', open);
+  if (open) { pickFrom = gameTab; if (gameTab) setGame(null); if (focusCard) $('#pickGrid .pickCard').focus(); }
 }
-$('#playGameBtn').onclick = () => setGameMenu(gameMenu.hidden);
-gameMenu.addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) { setGameMenu(false); setGame(b.dataset.g); } });
-gameMenu.addEventListener('keydown', (e) => {
-  const items = [...gameMenu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
-  else if (e.key === 'Escape') { setGameMenu(false); $('#playGameBtn').focus(); }
+$('#playGameBtn').onclick = () => setPicker(true);
+$('#pickBack').onclick = () => { setPicker(false); if (pickFrom) setGame(pickFrom); else $('#playGameBtn').focus(); };
+$('#pickGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) setGame(b.dataset.g); });
+$('#gamePick').addEventListener('keydown', (e) => {
+  const cards = [...$('#pickGrid').querySelectorAll('.pickCard')], i = cards.indexOf(document.activeElement);
+  if (e.key === 'Escape') { e.preventDefault(); $('#pickBack').click(); }
+  else if (i >= 0 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); cards[(i + (e.key === 'ArrowRight' ? 1 : -1) + cards.length) % cards.length].focus(); }
 });
-document.addEventListener('pointerdown', (e) => { if (!gameMenu.hidden && !e.target.closest('.gameMenuWrap')) setGameMenu(false); });
-function gamesFetch() { sdkFetch(); ckFetch(); ttFetch(); setGame(gameTab); }
+$('#gameTabs').addEventListener('click', (e) => { const b = e.target.closest('[role=tab]'); if (b) setGame(b.dataset.g); });
+$('#gameAll').onclick = () => setPicker(true);
+$('#gameClose').onclick = () => { setGame(null); $('#playGameBtn').focus(); };
+function gamesFetch() { sdkFetch(); ckFetch(); ttFetch(); c4Fetch(); msFetch(); setGame(gameTab); }
