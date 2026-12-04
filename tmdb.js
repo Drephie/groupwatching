@@ -18,7 +18,9 @@ const cache = new Map(); // "title|year" -> { at, art } (art null = no match), n
 const TAGS = /\b(2160p|1080p|1080i|720p|576p|480p|4k|uhd|hdr10?|dv|bluray|blu-ray|brrip|bdrip|webrip|web-?dl|web|hdtv|dvdrip|dvdscr|hdrip|remux|x264|x265|h\.?264|h\.?265|hevc|avc|xvid|divx|aac|ac3|dts|ddp?5\.1|atmos|10bit|proper|repack|extended|unrated|remastered|imax|multi|subbed|dubbed)\b/i;
 const VIDEO_EXT = /\.(mkv|mp4|m4v|mov|avi|webm|wmv|flv|ts|m2ts|mpg|mpeg|ogv|m3u8)$/i;
 // Path parts that say nothing about the film (an HLS playlist's "index.m3u8", "video.mp4", a hash…).
-const GENERIC = /^(index|master|playlist|manifest|video|movie|stream|media|file|output|download|hls|dash|\d+|[0-9a-f-]{16,})$/i;
+const GENERIC = /^(index|master|playlist|manifest|video|movie|stream|media|file|output|download|hls|dash|\d+|[0-9a-f-]{16,})([ ._-]?(\d{3,4}p|4k|uhd|hd|sd|hq|low|high|source))?$/i;
+// Some hosts put TMDB's own film id in the path ("tmdb-414906-The_Batman-2022"): then no guessing is needed.
+const tmdbIdFromUrl = (url) => { try { return +(new URL(url).pathname.match(/(?:^|[/_-])tmdb[-_](\d{1,9})(?=[-_/.]|$)/i) || [])[1] || null; } catch { return null; } };
 
 // "The.Matrix.1999.1080p.BluRay.x264-GROUP.mkv" -> { title: "The Matrix", year: 1999 }
 function parseFilename(raw) {
@@ -26,6 +28,7 @@ function parseFilename(raw) {
   try { s = decodeURIComponent(s); } catch {}
   s = s.replace(/^.*[\\/]/, '').replace(VIDEO_EXT, '');
   s = s.replace(/[._]+/g, ' ').replace(/[[\](){}]/g, ' ');
+  s = s.replace(/\btmdb[-\s]?\d+[-\s]?/i, ''); // "tmdb-414906-The Batman" -> "The Batman"
   let year = null;
   // the last plausible year that is not the very start ("2001 A Space Odyssey 1968" -> 1968; "1917" alone stays a title)
   const years = [...s.matchAll(/\b(19[2-9]\d|20[0-4]\d)\b/g)].filter((m) => m.index > 0);
@@ -70,17 +73,21 @@ function pick(list, lang = ['en', null]) {
   return [...(list || [])].sort((a, b) => rank(a) - rank(b) || (b.vote_average || 0) - (a.vote_average || 0))[0] || null;
 }
 
-async function fetchMovieArtwork(name) {
+async function fetchMovieArtwork(name, id = null) {
   const { title, year } = parseFilename(name);
-  if (!enabled() || title.length < 2) return null;
-  const key = `${title.toLowerCase()}|${year || ''}`;
+  if (!enabled() || (!id && title.length < 2)) return null;
+  const key = id ? `id:${id}` : `${title.toLowerCase()}|${year || ''}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < DAY) return hit.art;
   let art = null;
   try {
-    let found = await call('/search/movie', { query: title, include_adult: 'false', ...(year ? { year } : {}) });
-    if (!found.results?.length && year) found = await call('/search/movie', { query: title, include_adult: 'false' });
-    const m = found.results?.[0];
+    let m;
+    if (id) { try { m = await call(`/movie/${id}`); } catch {} } // an unknown id falls back to the name
+    if (!m) {
+      let found = await call('/search/movie', { query: title, include_adult: 'false', ...(year ? { year } : {}) });
+      if (!found.results?.length && year) found = await call('/search/movie', { query: title, include_adult: 'false' });
+      m = found.results?.[0];
+    }
     if (m) {
       const imgs = await call(`/movie/${m.id}/images`, { include_image_language: 'en,null' });
       const logo = pick(imgs.logos), backdrop = pick(imgs.backdrops, [null, 'en']);
@@ -119,9 +126,9 @@ function mount(app) {
     if (++h[0] > 30) return res.status(429).json({ art: null });
     hits.set(ip, h);
     if (hits.size > 5000) hits.clear();
-    const art = await fetchMovieArtwork(name);
+    const art = await fetchMovieArtwork(name, tmdbIdFromUrl(String(req.query.url || '')));
     res.set('Cache-Control', 'public, max-age=3600').json({ art, guess });
   });
 }
 
-module.exports = { mount, enabled, parseFilename, nameFromUrl, fetchMovieArtwork };
+module.exports = { mount, enabled, parseFilename, nameFromUrl, tmdbIdFromUrl, fetchMovieArtwork };
