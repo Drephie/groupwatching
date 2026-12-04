@@ -306,7 +306,7 @@ body.fs #controls button.tog[data-show] { display: inline-flex; }
 #playBtn { width: 36px; height: 36px; padding: 0; border-radius: 50%; }
 /* nothing loaded: the player bar rests, so the stage's one action leads */
 body.noMedia #playBtn { background: var(--btn); color: var(--muted); }
-body.noMedia #controls > :is(#timeLabel, #seek, .volBox, #ccBtn) { opacity: .45; }
+body.noMedia #controls > :is(#timeLabel, #seek, .volBox, #ccBtn, #rateBtn) { opacity: .45; }
 #playBtn svg.i { fill: currentColor; stroke: none; width: 16px; height: 16px; }
 #timeLabel { font: 12px var(--ui); color: var(--muted); min-width: 96px; padding: 0 4px; font-variant-numeric: tabular-nums; }
 #seek { flex: 1; min-width: 60px; }
@@ -485,6 +485,59 @@ body.phone #controls button.tog { display: none; }
 #subs:empty { display: none; }
 body.fs:not(.idle) #subs { bottom: calc(7% + 50px); }
 #ccBtn.on { color: var(--accent2); }
+/* speed: a quiet text button that shows the room's speed; lit when it is not 1× */
+#rateBtn { min-width: 44px; height: 32px; padding: 0 8px; background: none; border-color: transparent; color: var(--muted); font: 600 12px var(--ui); font-variant-numeric: tabular-nums; }
+#rateBtn.moved { color: var(--text); background: var(--btn); border-color: var(--border); box-shadow: inset 0 -2px 0 var(--accent); }
+#rateBtn:disabled { opacity: .45; cursor: default; }
+#ratePanel { width: 248px; display: grid; gap: 12px; padding: 14px 16px; }
+#ratePanel .rateRow { display: flex; align-items: center; gap: 10px; }
+#ratePanel .seg { grid-template-columns: 32px 64px 32px; background: var(--input); }
+#ratePanel .seg button { height: 28px; padding: 0; font-size: 15px; }
+#rateLbl { display: grid; place-items: center; font: 600 14px var(--ui); font-variant-numeric: tabular-nums; }
+#ratePanel .rateNote { margin: 0; font-size: 12px; color: var(--muted); }
+#ratePanel .rateNote:empty { display: none; }
+
+/* Sync by ear: the panel turns into the whole subtitle file as a list */
+.subCtl .syOpen { height: 26px; padding: 0 10px; font-size: 12px; margin-left: 4px; }
+#subPanel.syncing { height: calc(100% - 70px); max-height: 720px; padding: 14px 0 0; gap: 12px; }
+body.fs #subPanel.syncing { height: calc(100% - 90px); }
+#subPanel.syncing > :not(#subSync) { display: none; }
+#subSync { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1 !important; }
+#subSync[hidden] { display: none; }
+#subSync > * { padding: 0 16px; flex: none; }
+.syHead { display: flex; align-items: center; gap: 10px; }
+.syHead .icon { width: 30px; height: 30px; padding: 0; }
+.syHead div { display: grid; gap: 2px; min-width: 0; }
+.syHead b { font-size: 15px; }
+.syHead small { font-size: 12px; color: var(--muted); }
+.syPlay { display: flex; align-items: center; gap: 8px; }
+.syPlay #syRew, .syPlay #syFwd { height: 30px; padding: 0 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
+#syPlayBtn { width: 38px; height: 38px; padding: 0; border-radius: 50%; }
+#syPlayBtn svg.i { fill: currentColor; stroke: none; width: 16px; height: 16px; }
+#syTime { margin-left: 6px; font: 600 15px var(--mono); font-variant-numeric: tabular-nums; }
+.syOff { display: flex; align-items: center; gap: 8px; }
+.syOff .lab { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 600; }
+#syOffLbl { min-width: 62px; font: 600 14px var(--mono); color: var(--muted); }
+#syOffLbl.moved { color: var(--text); }
+#subPanel .syOff .seg { grid-template-columns: repeat(4, auto); }
+#subPanel .syOff .seg button { padding: 0 7px; font: 500 12px var(--mono); }
+#syReset { height: 28px; padding: 0 10px; font-size: 12px; margin-left: auto; }
+.syFind { display: flex; gap: 8px; }
+.syFind input { flex: 1; min-width: 0; height: 32px; }
+.syFind .tog { height: 32px; }
+#syList { flex: 1 1 auto !important; min-height: 120px; overflow-y: auto; margin: 0; padding: 0 8px 12px !important; list-style: none; border-top: 1px solid var(--border); scroll-padding: 40px; position: relative; }
+#syList li[hidden] { display: none; }
+#syList button { display: grid; grid-template-columns: 64px 1fr; align-items: baseline; gap: 2px 10px; width: 100%; height: auto; padding: 8px 10px; margin-top: 2px;
+  text-align: left; white-space: normal; background: none; border: 1px solid transparent; border-radius: var(--r); color: var(--text); font: 13.5px/1.35 var(--ui); }
+#syList button:hover { background: var(--btn); transform: none; }
+#syList time { font: 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+#syList em { grid-column: 2; font: normal 11px var(--ui); color: var(--muted); display: none; }
+#syList button:hover em, #syList button:focus-visible em { display: block; }
+#syList .now button { background: var(--panel2); box-shadow: inset 3px 0 0 var(--accent); }
+#syList .now time { color: var(--text); }
+#syList button.flash { animation: syFlash 700ms var(--ease); }
+@keyframes syFlash { from { background: color-mix(in srgb, var(--accent) 30%, transparent); } }
+@media (prefers-reduced-motion: reduce) { #syList button.flash { animation: none; } }
 
 .pop { position: absolute; right: 10px; bottom: 58px; z-index: 30; width: min(400px, calc(100% - 20px)); max-height: calc(100% - 70px); overflow-y: auto;
   display: grid; gap: 10px; padding: 14px; background: var(--panel); color: var(--text); border: 1px solid var(--border2); border-radius: var(--r-lg);

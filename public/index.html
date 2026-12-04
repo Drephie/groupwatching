@@ -224,17 +224,50 @@
           <div class="subMine" role="group" aria-labelledby="subMineLbl">
             <span id="subMineLbl" class="subMineLbl">Only for you</span>
             <div class="subMineRow">
-              <span class="subCtl"><span class="lab">Timing</span><span class="seg"><button data-off="-0.5" aria-label="Subtitles earlier" title="Earlier">−</button><b id="subOffLbl">0.0s</b><button data-off="0.5" aria-label="Subtitles later" title="Later">+</button></span></span>
+              <span class="subCtl"><span class="lab">Timing</span><span class="seg"><button data-off="-0.5" aria-label="Subtitles earlier" title="Earlier">−</button><b id="subOffLbl">0.0s</b><button data-off="0.5" aria-label="Subtitles later" title="Later">+</button></span><button type="button" id="syOpen" class="syOpen" title="Fix the timing by listening">Sync by ear</button></span>
               <span class="subCtl"><span class="lab">Size</span><span class="seg"><button data-size="0.8" aria-label="Small">S</button><button data-size="1" aria-label="Medium">M</button><button data-size="1.3" aria-label="Large">L</button></span></span>
               <label class="chk"><input type="checkbox" id="subShow" checked /> Show</label>
             </div>
           </div>
+          <!-- Sync by ear: play, listen, click the line just heard; the timing (only for you) follows. -->
+          <div id="subSync" hidden>
+            <div class="syHead">
+              <button type="button" id="syBack" class="icon" aria-label="Back to subtitles" title="Back"><svg class="i"><use href="#i-left"/></svg></button>
+              <div><b>Subtitle sync</b><small>Play, listen, then click the line you just heard.</small></div>
+            </div>
+            <div class="syPlay">
+              <button type="button" id="syRew" title="Back 5 seconds (for everyone)">−5s</button>
+              <button type="button" id="syPlayBtn" class="pri" aria-label="Play / pause (for everyone)"><svg class="i"><use href="#i-play"/></svg></button>
+              <button type="button" id="syFwd" title="Forward 5 seconds (for everyone)">+5s</button>
+              <span id="syTime">0:00.0</span>
+            </div>
+            <div class="syOff">
+              <span class="lab">Offset</span><b id="syOffLbl">0.00s</b>
+              <span class="seg"><button data-off="-0.5" aria-label="Half a second earlier">−0.5</button><button data-off="-0.1" aria-label="A tenth earlier">−0.1</button><button data-off="0.1" aria-label="A tenth later">+0.1</button><button data-off="0.5" aria-label="Half a second later">+0.5</button></span>
+              <button type="button" id="syReset">Reset</button>
+            </div>
+            <div class="syFind">
+              <input id="syQ" type="search" placeholder="Find a line" aria-label="Find a line" autocomplete="off" />
+              <button type="button" id="syFollow" class="tog on" aria-pressed="true" title="Keep the current line in view">Follow</button>
+            </div>
+            <ol id="syList"></ol>
+          </div>
+        </div>
+        <!-- playback speed: the same for everyone -->
+        <div id="ratePanel" class="pop" hidden role="dialog" aria-labelledby="rateTitle">
+          <div class="popHead"><b id="rateTitle">Speed</b><span class="lab">for everyone</span></div>
+          <div class="rateRow">
+            <span class="seg"><button type="button" data-rate="-1" aria-label="Slower">−</button><b id="rateLbl">1.0×</b><button type="button" data-rate="1" aria-label="Faster">+</button></span>
+            <button type="button" id="rateReset">Normal</button>
+          </div>
+          <p class="rateNote" id="rateNote"></p>
         </div>
         <div id="controls">
           <button id="playBtn" class="pri" aria-label="Play / pause"><svg class="i"><use href="#i-play"/></svg></button>
           <span id="timeLabel">0:00 / 0:00</span>
           <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek" />
           <div class="volBox"><svg class="i"><use href="#i-volume"/></svg><input id="vol" type="range" min="0" max="1" step="0.05" value="1" title="Video volume (only for you)" aria-label="Video volume (only for you)" /></div>
+          <button id="rateBtn" title="Playback speed (for everyone)" aria-label="Playback speed">1×</button>
           <button id="ccBtn" class="icon" title="Subtitles" aria-label="Subtitles"><svg class="i"><use href="#i-cc"/></svg></button>
           <button data-show="chat" class="icon tog on" title="Show / hide chat" aria-label="Show / hide chat"><svg class="i"><use href="#i-chat"/></svg></button>
           <button data-show="cams" class="icon tog on" title="Show / hide cameras" aria-label="Show / hide cameras"><svg class="i"><use href="#i-video"/></svg></button>

@@ -91,6 +91,7 @@ const io = new Server(server, { maxHttpBufferSize: 3e6 }); // room-wide subtitle
  *   media     – { type: 'youtube'|'hls'|'file', url, id? } or null
  *   playing   – what the room WANTS (true = play). Actual playback is paused while held.
  *   position  – seconds, valid at `updatedAt`
+ *   rate      – playback speed for everyone (0.5–2, steps of 0.1)
  *   buffering – Set of socket ids currently buffering. Non-empty => room is "held".
  */
 const rooms = new Map();
@@ -116,6 +117,7 @@ function getRoom(name) {
       media: null,
       playing: false,
       position: 0,
+      rate: 1,
       updatedAt: Date.now(),
       buffering: new Set(),
       users: new Map(), // socketId -> { name, inCall }
@@ -139,7 +141,7 @@ const isHeld = (r) => r.buffering.size > 0;
 
 // Current position, accounting for time elapsed while actually playing.
 function currentPos(r) {
-  if (r.playing && !isHeld(r)) return r.position + (Date.now() - r.updatedAt) / 1000;
+  if (r.playing && !isHeld(r)) return r.position + ((Date.now() - r.updatedAt) / 1000) * (r.rate || 1);
   return r.position;
 }
 
@@ -155,6 +157,7 @@ function publicState(r, by, reason) {
     playing: r.playing,
     held: isHeld(r),
     position: currentPos(r),
+    rate: r.rate || 1,
     serverTime: Date.now(),
     countdown: r.countdownUntil > Date.now() ? r.countdownUntil : 0, // Gala Night: playback starts when the leader ends
     bufferingNames: [...r.buffering].map((id) => r.users.get(id)?.name || '?'),
@@ -253,6 +256,7 @@ io.on('connection', (socket) => {
     if (room.subs) { room.subs = null; io.to(roomName).emit('subs', null); } // new video, old subtitles don't fit
     room.playing = false;
     room.position = 0;
+    room.rate = 1; // a new video starts at normal speed
     room.updatedAt = Date.now();
     room.buffering.clear(); // everyone reloads; each client re-reports buffering
     broadcastState(roomName, room, me(), 'load');
@@ -290,6 +294,16 @@ io.on('connection', (socket) => {
     if (typeof pos === 'number') room.position = pos;
     room.playing = false;
     broadcastState(roomName, room, me(), 'pause');
+  });
+
+  // Playback speed, the same for everyone so the room stays in sync.
+  socket.on('rate', (v) => {
+    if (!room || typeof v !== 'number' || !isFinite(v)) return;
+    const rate = Math.min(2, Math.max(0.5, Math.round(v * 10) / 10));
+    if (rate === room.rate) return;
+    freeze(room);
+    room.rate = rate;
+    broadcastState(roomName, room, me(), 'rate');
   });
 
   socket.on('seek', (pos) => {

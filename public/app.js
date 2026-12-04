@@ -38,6 +38,7 @@ const htmlPlayer = {
   // Buffering = not enough data to keep playing (or mid-seek). Works paused too.
   buffering() { return !!videoEl.currentSrc && !videoEl.error && !videoEl.ended && (videoEl.readyState < 3 || videoEl.seeking); },
   setVolume(v) { videoEl.volume = v; },
+  setRate(r) { if (videoEl.playbackRate !== r) { videoEl.defaultPlaybackRate = r; videoEl.playbackRate = r; } },
 };
 
 let yt = null, ytReady = false, ytApiPromise = null;
@@ -71,6 +72,9 @@ const ytPlayer = {
   paused() { return !ytReady || ![1, 3].includes(yt.getPlayerState()); },
   buffering() { return !ytReady || yt.getPlayerState() === 3; },
   setVolume(v) { ytReady && yt.setVolume(v * 100); },
+  setRate(r) { if (ytReady && yt.getPlaybackRate() !== r) yt.setPlaybackRate(r); },
+  // YouTube plays only some speeds (usually 0.25 steps); the speed control steps through these instead
+  rates() { return ytReady ? yt.getAvailablePlaybackRates() : [1]; },
 };
 
 let player = null;      // active player
@@ -252,7 +256,7 @@ $('#extReopen').onclick = () => roomState?.media && extPlayer.load(roomState.med
 // ======================================================================
 // Where the room says the playhead should be right now.
 function targetPos(s) {
-  if (s.playing && !s.held) return s.position + (serverNow() - s.serverTime) / 1000;
+  if (s.playing && !s.held) return s.position + ((serverNow() - s.serverTime) / 1000) * (s.rate || 1);
   return s.position;
 }
 
@@ -261,7 +265,9 @@ function applyState(s, force = false) {
   roomState = s;
   if ((s.media?.url || null) !== loadedUrl) switchMedia(s.media);
   updateStatus();
+  updateRateUi();
   if (!player) return;
+  player.setRate?.(s.rate || 1);
 
   const iBuffer = lastBufReport;
   // While held, everyone pauses except the ones buffering (they keep loading).
@@ -463,7 +469,7 @@ function updateStatus() {
     ov.textContent = msg; ov.classList.add('show'); setStatus(''); // said once, on the video
   } else {
     ov.classList.remove('show');
-    const said = { load: 'loaded ' + (nowShowing.title() || 'a video'), play: 'pressed play', pause: 'paused', seek: 'skipped to ' + fmt(s?.position || 0) }[s?.reason];
+    const said = { load: 'loaded ' + (nowShowing.title() || 'a video'), play: 'pressed play', pause: 'paused', seek: 'skipped to ' + fmt(s?.position || 0), rate: (s?.rate || 1) === 1 ? 'set the speed back to normal' : `set the speed to ${(s?.rate || 1).toFixed(1)}×` }[s?.reason];
     if (s?.by && said) setStatus(`${s.by} ${said}`);
     else if (s?.reason === 'release') setStatus('Everyone is caught up');
   }
@@ -1850,7 +1856,13 @@ function updateSubUi() {
     $('#subBy').textContent = [subMeta.detail, subMeta.by && 'added by ' + subMeta.by].filter(Boolean).join(' · ');
   }
   $('#ccBtn').classList.toggle('on', !!subMeta && subShow);
-  $('#subOffLbl').textContent = (subOffset > 0 ? '+' : '') + subOffset.toFixed(1) + 's';
+  const offTxt = (subOffset > 0 ? '+' : '') + subOffset.toFixed(Math.round(subOffset * 100) % 10 ? 2 : 1) + 's';
+  $('#subOffLbl').textContent = offTxt;
+  $('#syOffLbl').textContent = (subOffset > 0 ? '+' : '') + subOffset.toFixed(2) + 's';
+  $('#syOffLbl').classList.toggle('moved', !!subOffset);
+  $('#syOpen').disabled = !subCues.length;
+  if (!subCues.length && !$('#subSync').hidden) setSync(false);
+  syTimes();
   $('#subShow').checked = subShow;
   document.querySelectorAll('#subPanel [data-size]').forEach((b) => { const on = +b.dataset.size === subSize; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#subs').style.setProperty('--subSize', subSize);
@@ -1882,8 +1894,125 @@ async function loadSubFile(file) {
 // panel
 function setSubPanel(open) {
   $('#subPanel').hidden = !open;
-  if (open) updateSubUi(); else setOsOpen(false);
+  if (open) { $('#ratePanel').hidden = true; updateSubUi(); } else { setOsOpen(false); setSync(false); }
 }
+
+// ---- Sync by ear: the whole subtitle file as a list. Play, listen, click the line you just heard,
+// and the timing (only for you) moves so that line starts now. The current line is lit and kept in view.
+const SY_REACT = 0.3; // seconds between hearing a line and clicking it
+let syNow = -1, syFollow = true, syTimer = null, syBuilt = null;
+const fmtT = (t) => { const neg = t < 0; t = Math.abs(t); return (neg ? '−' : '') + fmt(t) + '.' + Math.floor((t % 1) * 10); };
+function syBuild() {
+  if (syBuilt === subCues) return;
+  syBuilt = subCues;
+  const list = $('#syList'); list.textContent = '';
+  const frag = document.createDocumentFragment();
+  subCues.forEach((c, i) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i;
+    const tm = document.createElement('time'), tx = document.createElement('span'), hint = document.createElement('em');
+    tx.textContent = c.text; hint.textContent = 'Sync to this line';
+    b.append(tm, tx, hint); li.append(b); frag.append(li);
+  });
+  list.append(frag);
+  syNow = -1; syTimes(); syFilter();
+}
+// list times are when each line shows in the video, the timing included
+function syTimes() {
+  if ($('#subSync').hidden || syBuilt !== subCues) return;
+  $('#syList').querySelectorAll('time').forEach((t, i) => (t.textContent = fmtT(subCues[i].s + subOffset)));
+}
+function syFilter() {
+  const q = $('#syQ').value.trim().toLowerCase();
+  $('#syList').querySelectorAll('li').forEach((li, i) => (li.hidden = !!q && !subCues[i].text.toLowerCase().includes(q)));
+}
+function syScrollTo(i, smooth) {
+  const li = $('#syList').children[i], list = $('#syList');
+  if (!li || li.hidden) return;
+  list.scrollTo({ top: li.offsetTop - list.clientHeight / 2 + li.offsetHeight / 2, behavior: smooth ? 'smooth' : 'auto' });
+}
+function setSyFollow(on) {
+  syFollow = on; const b = $('#syFollow');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  if (on) syScrollTo(syNow, true);
+}
+function syTick() {
+  if (!player) return;
+  const t = player.time();
+  const d = player.duration();
+  $('#syTime').textContent = fmtT(t) + (d > 0 && isFinite(d) ? ' / ' + fmt(d) : '');
+  setIcon($('#syPlayBtn'), roomState?.playing ? 'pause' : 'play');
+  // the last line that has started by now (in the file's own time)
+  let lo = 0, hi = subCues.length - 1, at = -1; const ft = t - subOffset;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (subCues[m].s <= ft) { at = m; lo = m + 1; } else hi = m - 1; }
+  if (at === syNow) return;
+  const list = $('#syList');
+  list.children[syNow]?.classList.remove('now');
+  syNow = at;
+  list.children[at]?.classList.add('now');
+  if (syFollow) syScrollTo(at, true);
+}
+function setSync(on) {
+  const view = $('#subSync');
+  if (on === !view.hidden) return;
+  view.hidden = !on;
+  $('#subPanel').classList.toggle('syncing', on);
+  clearInterval(syTimer);
+  if (!on) return;
+  syBuild(); syTimes(); syNow = -1; syTick(); syScrollTo(syNow, false);
+  syTimer = setInterval(syTick, 150);
+}
+$('#syOpen').onclick = () => setSync(true);
+$('#syBack').onclick = () => setSync(false);
+$('#syPlayBtn').onclick = () => togglePlay();
+$('#syRew').onclick = () => player && socket.emit('seek', Math.max(0, player.time() - 5));
+$('#syFwd').onclick = () => player && socket.emit('seek', player.time() + 5);
+$('#syReset').onclick = () => { subOffset = 0; subShown = null; updateSubUi(); renderSubs(); };
+$('#syFollow').onclick = () => setSyFollow(!syFollow);
+$('#syQ').oninput = () => { syFilter(); if ($('#syQ').value) setSyFollow(false); };
+// scrolling the list by hand stops following, until Follow is pressed again
+$('#syList').addEventListener('wheel', () => syFollow && setSyFollow(false), { passive: true });
+$('#syList').onclick = (e) => {
+  const b = e.target.closest('button[data-i]');
+  if (!b || !player) return;
+  const c = subCues[+b.dataset.i];
+  subOffset = Math.round((player.time() - SY_REACT - c.s) * 100) / 100;
+  subShown = null; updateSubUi(); renderSubs();
+  b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
+  syNow = -2; syTick();
+};
+
+// ---- Playback speed, the same for everyone. Steps of 0.1 from 0.5× to 2×; YouTube steps through its own speeds.
+function rateSteps() { return player === ytPlayer ? ytPlayer.rates().filter((r) => r >= 0.5 && r <= 2) : null; }
+function updateRateUi() {
+  const r = roomState?.rate || 1;
+  const txt = (Number.isInteger(r) ? r : r.toFixed(1)) + '×';
+  $('#rateBtn').textContent = txt;
+  $('#rateBtn').classList.toggle('moved', r !== 1);
+  $('#rateLbl').textContent = r.toFixed(1) + '×';
+  const ext = player === extPlayer;
+  $('#rateBtn').disabled = !player || ext;
+  $('#rateBtn').title = ext ? 'Speed is set in the video’s own tab' : 'Playback speed (for everyone)';
+  $('#ratePanel [data-rate="-1"]').disabled = r <= 0.5;
+  $('#ratePanel [data-rate="1"]').disabled = r >= 2;
+  $('#rateNote').textContent = player === ytPlayer ? 'YouTube plays a few set speeds.' : '';
+}
+function stepRate(dir) {
+  const r = roomState?.rate || 1, steps = rateSteps();
+  let next;
+  if (steps?.length) next = dir > 0 ? steps.find((x) => x > r + 1e-6) : [...steps].reverse().find((x) => x < r - 1e-6);
+  else next = Math.round((r + dir * 0.1) * 10) / 10;
+  if (next != null) socket.emit('rate', next);
+}
+function setRatePanel(open) {
+  $('#ratePanel').hidden = !open;
+  if (open) { setSubPanel(false); updateRateUi(); }
+}
+$('#rateBtn').onclick = (e) => { e.stopPropagation(); setRatePanel($('#ratePanel').hidden); };
+$('#ratePanel').querySelectorAll('[data-rate]').forEach((b) => (b.onclick = () => stepRate(+b.dataset.rate)));
+$('#rateReset').onclick = () => socket.emit('rate', 1);
+document.addEventListener('pointerdown', (e) => { if (!$('#ratePanel').hidden && !e.target.closest('#ratePanel, #rateBtn')) setRatePanel(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setRatePanel(false); });
 // The search stays folded behind "Search online" until asked for, and folds away again once a track is picked.
 function setOsOpen(open) {
   $('#osBox').hidden = !open;
@@ -2021,11 +2150,12 @@ $('#subFileBtn').onclick = () => $('#subFile').click();
 $('#subFile').onchange = (e) => { loadSubFile(e.target.files[0]); e.target.value = ''; };
 $('#subRemove').onclick = () => socket.emit('subs', null);
 $('#subShow').onchange = (e) => { subShow = e.target.checked; saveSubPrefs(); subShown = null; updateSubUi(); renderSubs(); };
-document.querySelectorAll('#subPanel [data-off]').forEach((b) => (b.onclick = () => { subOffset = Math.round((subOffset + +b.dataset.off) * 10) / 10; subShown = null; updateSubUi(); renderSubs(); }));
+document.querySelectorAll('#subPanel [data-off]').forEach((b) => (b.onclick = () => { subOffset = Math.round((subOffset + +b.dataset.off) * 100) / 100; subShown = null; updateSubUi(); renderSubs(); }));
 document.querySelectorAll('#subPanel [data-size]').forEach((b) => (b.onclick = () => { subSize = +b.dataset.size; saveSubPrefs(); updateSubUi(); }));
 document.addEventListener('pointerdown', (e) => { if (!$('#subPanel').hidden && !e.target.closest('#subPanel, #ccBtn')) setSubPanel(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setSubPanel(false); });
 updateSubUi();
+updateRateUi();
 
 // drag and drop a subtitle file anywhere in the room
 let dragDepth = 0;
