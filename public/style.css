@@ -834,7 +834,13 @@ kbd.wide { min-width: 48px; }
 [data-theme="gala"] .galaMark { display: block; position: relative; width: 320px; height: 170px; margin-bottom: 14px; }
 .galaMark svg { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); }
 .galaMark .fan { width: 320px; height: 107px; bottom: 58px; }
-.galaMark .statue { width: 51px; height: 132px; }
+.galaMark .statue { width: 51px; height: 131px; }
+/* polished gold: lit from the left; a glint sweeps across now and then */
+.galaMark .glint { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-theme="gala"] .galaMark .glint { opacity: 1; animation: glint 5.5s cubic-bezier(.45, 0, .25, 1) 1.2s infinite; }
+}
+@keyframes glint { 0% { translate: 0 0; } 22%, 100% { translate: 130px 0; } }
 [data-theme="gala"] .emptyHead { gap: 16px; }
 [data-theme="gala"] .emptyHead > b { font: 400 min(58px, 5.4cqw)/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
 [data-theme="gala"] .emptyLine { gap: 8px 16px; color: var(--muted); font-size: 15px; }
