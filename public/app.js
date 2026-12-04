@@ -113,7 +113,11 @@ function switchMedia(media) {
 // The answer is kept in localStorage per file, so a film is looked up once per browser.
 // ======================================================================
 const nowShowing = (() => {
-  const el = $('#nowShowing'), poster = el.querySelector('.nsPoster'), logo = el.querySelector('.nsLogo');
+  // the two images are made here, not in the page, so no empty <img> ships before a film is known
+  const el = $('#nowShowing'), poster = new Image(), logo = new Image();
+  poster.className = 'nsPoster'; poster.alt = ''; logo.className = 'nsLogo';
+  el.querySelector('.nsCard').prepend(poster); el.querySelector('.nsLabel').after(logo);
+  const setSrc = (img, url) => { if (url) img.src = url; else img.removeAttribute('src'); };
   const WEEK = 7 * 24 * 3600e3;
   let art = null, forUrl = null, wantSince = 0;
   const keyOf = (url) => { try { const u = new URL(url); return 'gw-art:' + u.host + u.pathname; } catch { return 'gw-art:' + url; } };
@@ -122,7 +126,7 @@ const nowShowing = (() => {
     el.classList.toggle('hasPoster', !!art?.poster);
     el.classList.toggle('hasLogo', !!art?.logo);
     el.querySelector('.nsBg').style.backgroundImage = art?.backdrop ? `url("${art.backdrop}")` : '';
-    poster.src = art?.poster || ''; logo.src = art?.logo || '';
+    setSrc(poster, art?.poster); setSrc(logo, art?.logo);
     logo.alt = art?.title || '';
     el.querySelector('.nsTitle').textContent = art?.title || '';
     el.querySelector('.nsCredit').hidden = !art?.id;
