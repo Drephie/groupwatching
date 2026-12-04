@@ -22,6 +22,13 @@ const GENERIC = /^(index|master|playlist|manifest|video|movie|stream|media|file|
 // Some hosts put TMDB's own film id in the path ("tmdb-414906-The_Batman-2022"): then no guessing is needed.
 const tmdbIdFromUrl = (url) => { try { return +(new URL(url).pathname.match(/(?:^|[/_-])tmdb[-_](\d{1,9})(?=[-_/.]|$)/i) || [])[1] || null; } catch { return null; } };
 
+// Words a host puts in paths that say nothing about the film. A name made only of these is no name.
+const TECH = new Set('m3u8 mp4 proxy hls dash cdn stream streams vod video videos movie movies film films media player embed play playlist master index file files download dl source cache static content'.split(' '));
+const isTech = (t) => !t || t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).every((w) => TECH.has(w) || /^\d+p?$/.test(w));
+const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '');
+// A search hit counts only when its title is really the typed one: TMDB always answers, even to nonsense.
+const sameFilm = (query, title) => { const a = norm(query), b = norm(title); if (!a || !b) return false; if (a === b) return true; const [lo, hi] = a.length < b.length ? [a, b] : [b, a]; return lo.length >= 4 && hi.includes(lo) && lo.length / hi.length >= 0.6; };
+
 // "The.Matrix.1999.1080p.BluRay.x264-GROUP.mkv" -> { title: "The Matrix", year: 1999 }
 function parseFilename(raw) {
   let s = String(raw || '').trim();
@@ -75,7 +82,7 @@ function pick(list, lang = ['en', null]) {
 
 async function fetchMovieArtwork(name, id = null) {
   const { title, year } = parseFilename(name);
-  if (!enabled() || (!id && title.length < 2)) return null;
+  if (!enabled() || (!id && (title.length < 2 || isTech(title)))) return null;
   const key = id ? `id:${id}` : `${title.toLowerCase()}|${year || ''}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < DAY) return hit.art;
@@ -86,7 +93,7 @@ async function fetchMovieArtwork(name, id = null) {
     if (!m) {
       let found = await call('/search/movie', { query: title, include_adult: 'false', ...(year ? { year } : {}) });
       if (!found.results?.length && year) found = await call('/search/movie', { query: title, include_adult: 'false' });
-      m = found.results?.[0];
+      m = (found.results || []).slice(0, 5).find((r) => sameFilm(title, r.title) || sameFilm(title, r.original_title));
     }
     if (m) {
       const imgs = await call(`/movie/${m.id}/images`, { include_image_language: 'en,null' });
@@ -118,7 +125,7 @@ function mount(app) {
     const name = String(req.query.name || nameFromUrl(String(req.query.url || ''))).slice(0, 300);
     // without a key, or with no match, the page still gets a tidy title to show ("Big Buck Bunny")
     const g = parseFilename(name);
-    const guess = g.title.length >= 2 ? { title: tidy(g.title), year: g.year } : null;
+    const guess = g.title.length >= 2 && !isTech(g.title) ? { title: tidy(g.title), year: g.year } : null;
     if (!enabled()) return res.json({ art: null, off: true, guess });
     const ip = req.ip || '';
     const h = hits.get(ip) || [0, Date.now()];

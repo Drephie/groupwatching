@@ -120,7 +120,9 @@ const nowShowing = (() => {
   const setSrc = (img, url) => { if (url) img.src = url; else img.removeAttribute('src'); };
   const WEEK = 7 * 24 * 3600e3;
   let art = null, forUrl = null, wantSince = 0;
-  const keyOf = (url) => { try { const u = new URL(url); return 'gw-art:' + u.host + u.pathname; } catch { return 'gw-art:' + url; } };
+  // v2: answers saved before the stricter title match (a wrong film) are ignored
+  for (const k of Object.keys(localStorage)) if (k.startsWith('gw-art:')) localStorage.removeItem(k);
+  const keyOf = (url) => { try { const u = new URL(url); return 'gw-art2:' + u.host + u.pathname; } catch { return 'gw-art2:' + url; } };
   function fill() {
     el.classList.remove('show');
     el.classList.toggle('hasPoster', !!art?.poster);
