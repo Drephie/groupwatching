@@ -533,7 +533,7 @@ body.fs #subPanel.syncing { height: calc(100% - 90px); }
 #syList time { font: 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 #syList em { grid-column: 2; font: normal 11px var(--ui); color: var(--muted); display: none; }
 #syList button:hover em, #syList button:focus-visible em { display: block; }
-#syList .now button { background: var(--panel2); box-shadow: inset 3px 0 0 var(--accent); }
+#syList .now button { background: var(--panel2); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 #syList .now time { color: var(--text); }
 #syList button.flash { animation: syFlash 700ms var(--ease); }
 @keyframes syFlash { from { background: color-mix(in srgb, var(--accent) 30%, transparent); } }
