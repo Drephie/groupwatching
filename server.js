@@ -88,11 +88,12 @@ const io = new Server(server, { maxHttpBufferSize: 3e6 }); // room-wide subtitle
 
 /**
  * Room state. Playback is server-authoritative:
- *   media     – { type: 'youtube'|'hls'|'file', url, id? } or null
+ *   media     – { type: 'youtube'|'hls'|'file'|'ext', url, id? } | { type: 'local', name, size, duration, url } or null
  *   playing   – what the room WANTS (true = play). Actual playback is paused while held.
  *   position  – seconds, valid at `updatedAt`
  *   rate      – playback speed for everyone (0.5–2, steps of 0.1)
  *   buffering – Set of socket ids currently buffering. Non-empty => room is "held".
+ *   picking   – the subset of `buffering` still opening their own copy of a local file.
  */
 const rooms = new Map();
 
@@ -120,6 +121,7 @@ function getRoom(name) {
       rate: 1,
       updatedAt: Date.now(),
       buffering: new Set(),
+      picking: new Set(),
       users: new Map(), // socketId -> { name, inCall }
       layout: null,     // shared window layout (fractions of the screen), last writer wins
       subs: null,       // { name, text } subtitle file shown to everyone, or null
@@ -160,7 +162,8 @@ function publicState(r, by, reason) {
     rate: r.rate || 1,
     serverTime: Date.now(),
     countdown: r.countdownUntil > Date.now() ? r.countdownUntil : 0, // Gala Night: playback starts when the leader ends
-    bufferingNames: [...r.buffering].map((id) => r.users.get(id)?.name || '?'),
+    bufferingNames: [...r.buffering].filter((id) => !r.picking.has(id)).map((id) => r.users.get(id)?.name || '?'),
+    pickingNames: [...r.picking].map((id) => r.users.get(id)?.name || '?'),
     by,
     reason,
   };
@@ -258,7 +261,7 @@ io.on('connection', (socket) => {
     room.position = 0;
     room.rate = 1; // a new video starts at normal speed
     room.updatedAt = Date.now();
-    room.buffering.clear(); // everyone reloads; each client re-reports buffering
+    room.buffering.clear(); room.picking.clear(); // everyone reloads; each client re-reports buffering
     broadcastState(roomName, room, me(), 'load');
   });
 
@@ -314,12 +317,15 @@ io.on('connection', (socket) => {
   });
 
   // A client reports it started/stopped buffering. Any buffering client holds the whole room.
+  // 'pick' = still opening their own copy of the room's local file (also holds the room).
   socket.on('buffering', (state) => {
     if (!room) return;
     const was = isHeld(room);
     freeze(room);
     if (state) room.buffering.add(socket.id);
     else room.buffering.delete(socket.id);
+    if (state === 'pick') room.picking.add(socket.id);
+    else room.picking.delete(socket.id);
     const now = isHeld(room);
     if (was !== now || state) broadcastState(roomName, room, me(), now ? 'hold' : 'release');
   });
@@ -622,6 +628,7 @@ io.on('connection', (socket) => {
     freeze(room);
     const wasHeld = isHeld(room);
     room.buffering.delete(socket.id);
+    room.picking.delete(socket.id);
     room.users.delete(socket.id);
     if (room.ck) { let freed = false; for (const k of ['b', 'r']) if (room.ck.seats[k] === socket.id) { room.ck.seats[k] = null; freed = true; } if (freed) io.to(roomName).emit('ck', room.ck); }
     if (room.tt?.[socket.id]) { delete room.tt[socket.id]; io.to(roomName).emit('tt', room.tt); }

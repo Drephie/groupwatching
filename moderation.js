@@ -39,6 +39,13 @@ const isRoomClosed = (slug) => BL.rooms.includes(slug);
  */
 function checkLoad(media) {
   if (!media || typeof media !== 'object') return { error: 'Bad link' };
+  // Own copy: everyone plays the same file from their own computer. Only its name, size and length travel.
+  if (media.type === 'local') {
+    const name = String(media.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200);
+    const size = Number(media.size), duration = Number(media.duration) || 0;
+    if (!name || !Number.isSafeInteger(size) || size <= 0) return { error: 'Bad file' };
+    return { media: { type: 'local', name, size, duration: duration > 0 && duration < 1e6 ? duration : 0, url: `local:${size}:${encodeURIComponent(name)}` } };
+  }
   const url = String(media.url || '').trim().slice(0, 2000);
   if (!SOURCES.hostOf(url)) return { error: 'Only http(s) links can be loaded' };
   const type = ['youtube', 'hls', 'file', 'ext'].includes(media.type) ? media.type : 'file';

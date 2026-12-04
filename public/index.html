@@ -8,6 +8,8 @@
   <meta name="groupwatching" content="1" />
   <link rel="preload" href="fonts/bowlby-one-400-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
+  <!-- own-copy video files: Mediabunny (and its codec add-ons) load from the CDN only when a file is opened -->
+  <script type="importmap">{ "imports": { "mediabunny": "https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.min.mjs" } }</script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <script>
     // Phones and tablets aren't supported yet. Only touch-only devices count: a small desktop window still works.
@@ -42,6 +44,7 @@
     <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
     <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
     <symbol id="i-cc" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10.5 10.2a2.5 2.5 0 1 0 0 3.6M17 10.2a2.5 2.5 0 1 0 0 3.6"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m10 11.5 4.5 2.5-4.5 2.5z"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r=".8"/><circle cx="15.5" cy="15.5" r=".8"/><circle cx="12" cy="12" r=".8"/></symbol>
   </svg>
@@ -89,6 +92,7 @@
           <option value="page">Player: groupwatching</option>
           <option value="ext">Player: own tab (extension)</option>
         </select>
+        <button id="fileBtn" class="icon" type="button" title="Play a video file from your computer (everyone opens their own copy)" aria-label="Play a video file from your computer"><svg class="i"><use href="#i-file"/></svg></button>
         <button id="loadBtn" class="pri">Load</button>
       </div>
       <div class="barRight">
@@ -113,7 +117,7 @@
                 <svg class="statue" viewBox="0 0 60 154"><defs><linearGradient id="stGold" gradientUnits="userSpaceOnUse" x1="11" y1="0" x2="49" y2="0"><stop offset="0" stop-color="#8a6a2c"/><stop offset=".22" stop-color="#c9a45a"/><stop offset=".4" stop-color="#fff0c2"/><stop offset=".5" stop-color="#e6c57c"/><stop offset=".78" stop-color="#b58e3e"/><stop offset="1" stop-color="#7a5c24"/></linearGradient><linearGradient id="stGlint" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="stClip"><path d="M30 3.4c2.9 0 5.3 2.9 5.3 6.6s-2.4 6.6-5.3 6.6-5.3-2.9-5.3-6.6 2.4-6.6 5.3-6.6zM28.3 16.3c0 1.3-.2 2.3-.7 2.9-4.1.5-7 1.8-7.3 4.4-.3 2.8.9 9.4 1.9 14.9.8 4.5 1.4 8.5 1.4 13.5s-.8 10-.2 16c.8 8 2.2 20 3 30h7.2c.8-10 2.2-22 3-30 .6-6-.2-11-.2-16s.6-9 1.4-13.5c1-5.5 2.2-12.1 1.9-14.9-.3-2.6-3.2-3.9-7.3-4.4-.5-.6-.7-1.6-.7-2.9zM22 98h16v3.5H22zM19.5 101.5h21l.6 38H18.9zM14 139.5h32a2 2 0 0 1 2 2v10.5H12v-10.5a2 2 0 0 1 2-2z"/></clipPath></defs><path fill="url(#stGold)" d="M30 3.4c2.9 0 5.3 2.9 5.3 6.6s-2.4 6.6-5.3 6.6-5.3-2.9-5.3-6.6 2.4-6.6 5.3-6.6zM28.3 16.3c0 1.3-.2 2.3-.7 2.9-4.1.5-7 1.8-7.3 4.4-.3 2.8.9 9.4 1.9 14.9.8 4.5 1.4 8.5 1.4 13.5s-.8 10-.2 16c.8 8 2.2 20 3 30h7.2c.8-10 2.2-22 3-30 .6-6-.2-11-.2-16s.6-9 1.4-13.5c1-5.5 2.2-12.1 1.9-14.9-.3-2.6-3.2-3.9-7.3-4.4-.5-.6-.7-1.6-.7-2.9zM22 98h16v3.5H22zM19.5 101.5h21l.6 38H18.9zM14 139.5h32a2 2 0 0 1 2 2v10.5H12v-10.5a2 2 0 0 1 2-2z"/><g clip-path="url(#stClip)"><g transform="skewX(-20)"><rect class="glint" x="-12" y="-10" width="12" height="180" fill="url(#stGlint)"/></g></g></svg>
               </span>
               <b>Ready when you are</b>
-              <p class="emptyLine">Load a link above, or <button type="button" id="playGameBtn" class="pri">Play a game</button></p>
+              <p class="emptyLine">Load a link or a file above, or <button type="button" id="playGameBtn" class="pri">Play a game</button></p>
             </div>
             <section id="gamePick" hidden aria-labelledby="gamePickTitle">
               <div class="pickHead">
@@ -183,6 +187,7 @@
               </div>
             </div>
           </div>
+          <div id="localPanel" class="stagePanel" hidden><div class="msg"></div><div class="btns"></div><small class="hint">or drop it here</small></div>
           <div id="extPanel" hidden><div class="msg"></div><div class="btns"><button id="extFocus" class="pri">Go to video tab</button><button id="extReopen">Re-open tab</button></div></div>
           <div id="subs" aria-live="off"></div>
           <div id="nowShowing" aria-live="polite">
@@ -227,6 +232,7 @@
               <span class="subCtl"><span class="lab">Timing</span><span class="seg"><button data-off="-0.5" aria-label="Subtitles earlier" title="Earlier">−</button><b id="subOffLbl">0.0s</b><button data-off="0.5" aria-label="Subtitles later" title="Later">+</button></span><button type="button" id="syOpen" class="syOpen" title="Fix the timing by listening">Sync by ear</button></span>
               <span class="subCtl"><span class="lab">Size</span><span class="seg"><button data-size="0.8" aria-label="Small">S</button><button data-size="1" aria-label="Medium">M</button><button data-size="1.3" aria-label="Large">L</button></span></span>
               <label class="chk"><input type="checkbox" id="subShow" checked /> Show</label>
+              <span class="subCtl" id="trackCtl" hidden><span class="lab">Sound</span><select id="trackSel" aria-label="Sound track"></select></span>
             </div>
           </div>
           <!-- Sync by ear: play, listen, click the line just heard; the timing (only for you) follows. -->
@@ -315,7 +321,7 @@
     <p class="invNote">Copied. Paste it in your group chat.</p>
   </div>
 
-  <div id="dropZone" hidden><div><svg class="i"><use href="#i-cc"/></svg><b>Drop subtitles</b><span>.srt or .vtt, shown to everyone in the room</span></div></div>
+  <div id="dropZone" hidden><div><svg class="i"><use href="#i-cc"/></svg><b>Drop subtitles or a video</b><span>.srt or .vtt shows to everyone. A video plays from each person’s own copy.</span></div></div>
 
   <!-- settings: your lil guy (shown when your camera is off) + room (name and look, for everyone) -->
   <dialog id="settings" aria-label="Settings">
@@ -368,6 +374,7 @@
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
   <script src="sources.js"></script>
   <script src="checkers.js"></script>
+  <script src="local.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

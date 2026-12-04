@@ -41,6 +41,170 @@ const htmlPlayer = {
   setRate(r) { if (videoEl.playbackRate !== r) { videoEl.defaultPlaybackRate = r; videoEl.playbackRate = r; } },
 };
 
+// ======================================================================
+// Own copy: a video file each person opens from their own computer (local.js). Nothing is uploaded;
+// the room only knows the file's name, size and length. Same interface as the other players.
+// ======================================================================
+const LOCAL = window.GW_LOCAL;
+const myFiles = new Map();       // "size:name" -> File opened on this page
+const probed = new WeakMap();    // File -> Promise of its header info (tracks, codecs, length)
+const probeOf = (f) => { if (!probed.has(f)) probed.set(f, LOCAL.probe(f).catch((e) => { console.warn('probe', e); return null; })); return probed.get(f); };
+const soundEl = new Audio();     // plays decoded sound when the picture's own can't play in this browser
+const own = { media: null, file: null, url: null, info: null, bridge: null, track: 0, handle: null, error: '' };
+const ownKey = (m) => m.size + ':' + m.name;
+
+function ownReset() {
+  own.bridge?.stop(); own.bridge = null;
+  if (own.url) URL.revokeObjectURL(own.url);
+  own.url = null; own.file = null; own.info = null; own.track = 0; own.error = '';
+  videoEl.muted = false;
+  if (videoEl.getAttribute('src')) { videoEl.removeAttribute('src'); videoEl.load(); }
+  $('#trackCtl').hidden = true;
+}
+
+const localPlayer = {
+  load(media) {
+    ownReset(); own.media = media; own.handle = null;
+    const f = myFiles.get(ownKey(media));
+    if (f) ownOpen(f); else ownFind(media);
+    ownPanel();
+  },
+  unload() { ownReset(); own.media = null; own.handle = null; ownPanel(); },
+  play() { if (own.file) return htmlPlayer.play(); },
+  pause() { if (own.file) videoEl.pause(); },
+  seek(t) { if (own.file) videoEl.currentTime = t; },
+  // until this viewer opens their copy, follow the room's clock so nothing tries to "correct" it
+  time: () => (own.file ? videoEl.currentTime || 0 : roomState ? targetPos(roomState) : 0),
+  duration: () => videoEl.duration || own.media?.duration || 0,
+  paused: () => !own.file || videoEl.paused,
+  // 'pick' = still opening their copy: holds the room like buffering, said differently
+  buffering() {
+    if (!own.file) return 'pick';
+    if (htmlPlayer.buffering()) return true;
+    return !!own.bridge && !own.bridge.ready(videoEl.currentTime);
+  },
+  setVolume(v) { videoEl.volume = v; soundEl.volume = v; },
+  setRate: htmlPlayer.setRate,
+};
+
+// A file this viewer opened for the room's video: check it's the same one, then play it.
+async function ownOpen(file) {
+  const m = own.media;
+  if (!m || !file) return;
+  if (file.size !== m.size) {
+    own.error = `That file is ${LOCAL.sizeLabel(file.size)}, the room’s is ${LOCAL.sizeLabel(m.size)}. Open the same file as everyone else.`;
+    return ownPanel();
+  }
+  myFiles.set(ownKey(m), file);
+  ownReset();
+  own.file = file;
+  own.url = URL.createObjectURL(file);
+  videoEl.src = own.url;
+  videoEl.load();
+  ownPanel();
+  if (roomState) applyState(roomState, true); // straight to the room's spot
+  const info = await probeOf(file);
+  if (own.file !== file || !info) return;
+  own.info = info;
+  const sel = $('#trackSel');
+  sel.replaceChildren(...info.audio.map((a, i) => new Option(a.label, i)));
+  $('#trackCtl').hidden = info.audio.length < 2;
+  if (info.audio.length && !info.audio[0].native) ownSound(0);
+}
+
+// Choose the sound: the picture's own (first track, when the browser plays it), or one decoded here.
+async function ownSound(i) {
+  own.bridge?.stop(); own.bridge = null; own.track = i;
+  $('#trackSel').value = i;
+  const tr = own.info?.audio[i];
+  if (!tr || (i === 0 && tr.native)) { videoEl.muted = false; return; }
+  videoEl.muted = true;
+  soundEl.volume = videoEl.volume;
+  const b = own.bridge = new LOCAL.AudioBridge(own.file, tr, soundEl, () => videoEl.currentTime);
+  b.lastStart = Date.now();
+  try { await b.start(videoEl.currentTime); }
+  catch (e) { if (own.bridge === b) setStatus('No sound: ' + (b.failed || e.message || e)); }
+  ownFollow();
+}
+$('#trackSel').onchange = (e) => ownSound(+e.target.value);
+
+// Keep the decoded sound with the picture: same play/pause, same speed, same spot (within ~15 ms).
+function ownFollow() {
+  const b = own.bridge;
+  if (!b || !own.file || !b.sb) return;
+  const v = videoEl.currentTime, rate = videoEl.playbackRate || 1;
+  // jumped outside what is decoded (a seek): decode again from there
+  const end = b.end();
+  if ((v < b.from - 0.05 || v > end + 5) && Date.now() - b.lastStart > 400) {
+    b.lastStart = Date.now();
+    soundEl.pause();
+    b.start(v).catch(() => {});
+    return;
+  }
+  const playing = !videoEl.paused && !videoEl.seeking && videoEl.readyState >= 3;
+  if (!playing || !b.has(v)) {
+    if (!soundEl.paused) soundEl.pause();
+    if (b.has(v) && Math.abs(soundEl.currentTime - v) > 0.03) soundEl.currentTime = v;
+    soundEl.playbackRate = rate;
+    return;
+  }
+  const drift = soundEl.currentTime - v; // + = sound ahead
+  if (soundEl.paused || Math.abs(drift) > 0.25) { soundEl.currentTime = v; soundEl.playbackRate = rate; }
+  else if (Math.abs(drift) > 0.012) soundEl.playbackRate = rate * (1 - Math.max(-0.03, Math.min(0.03, drift * 1.5))); // ease back in, no jump
+  else soundEl.playbackRate = rate;
+  if (soundEl.paused) soundEl.play().catch(() => {});
+}
+for (const ev of ['play', 'pause', 'seeking', 'seeked', 'ratechange', 'playing', 'waiting']) videoEl.addEventListener(ev, ownFollow);
+videoEl.addEventListener('volumechange', () => { soundEl.volume = videoEl.volume; });
+setInterval(ownFollow, 200);
+
+// Not opened yet: a file remembered from before opens without the picker when the browser still allows it.
+async function ownFind(media) {
+  const h = await LOCAL.recall(media.name, media.size);
+  if (own.media !== media) return;
+  own.handle = h;
+  if (h) {
+    try { if ((await h.queryPermission({ mode: 'read' })) === 'granted') { const f = await h.getFile(); if (own.media === media) return ownOpen(f); } }
+    catch { own.handle = null; }
+  }
+  ownPanel();
+}
+async function ownPick(useHandle) {
+  const m = own.media;
+  let f = null;
+  if (useHandle && own.handle) {
+    try { if ((await own.handle.requestPermission({ mode: 'read' })) === 'granted') f = await own.handle.getFile(); } catch { own.handle = null; }
+  }
+  if (!f) f = await LOCAL.pick();
+  if (f && own.media === m) ownOpen(f);
+}
+
+function ownPanel() {
+  const p = $('#localPanel'), m = own.media;
+  p.hidden = !m || !!own.file;
+  if (p.hidden) return;
+  const msg = p.querySelector('.msg'), btns = p.querySelector('.btns');
+  const b = document.createElement('b'); b.textContent = m.name;
+  const meta = [LOCAL.sizeLabel(m.size), m.duration ? fmt(m.duration) : ''].filter(Boolean).join(' · ');
+  msg.replaceChildren(b, `${meta}\nEveryone plays this from their own copy. Nothing is uploaded.`);
+  if (own.error) { const e = document.createElement('div'); e.className = 'err'; e.textContent = own.error; msg.append(e); }
+  const btn = (txt, pri, fn) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = txt; if (pri) x.className = 'pri'; x.onclick = fn; return x; };
+  btns.replaceChildren(...(own.handle
+    ? [btn('Open ' + (m.name.length > 40 ? m.name.slice(0, 38) + '…' : m.name), true, () => ownPick(true)), btn('Choose file…', false, () => ownPick(false))]
+    : [btn('Open your copy', true, () => ownPick(false))]));
+}
+
+// Loading a file for the whole room (the file button, or dropping a video).
+async function loadLocalFile(file) {
+  if (!file) return;
+  if (!LOCAL.isVideo(file)) return setStatus(`${file.name} isn’t a video file`);
+  setStatus('Opening ' + file.name + '…');
+  const info = await probeOf(file);
+  myFiles.set(file.size + ':' + file.name, file);
+  socket.emit('load', { type: 'local', name: file.name, size: file.size, duration: info?.duration || 0 });
+}
+$('#fileBtn').onclick = async () => loadLocalFile(await LOCAL.pick());
+
 let yt = null, ytReady = false, ytApiPromise = null;
 function loadYtApi() {
   if (ytApiPromise) return ytApiPromise;
@@ -102,11 +266,11 @@ function switchMedia(media) {
   $('#extPanel').hidden = true;
   nowShowing.load(media);
   if (!media) { player = null; return; }
-  const isYt = media.type === 'youtube', isExt = media.type === 'ext';
+  const isYt = media.type === 'youtube', isExt = media.type === 'ext', isLocal = media.type === 'local';
   videoEl.style.display = isYt || isExt ? 'none' : '';
   $('#ytHolder').style.display = isYt ? '' : 'none';
   $('#extPanel').hidden = !isExt;
-  player = isYt ? ytPlayer : isExt ? extPlayer : htmlPlayer;
+  player = isYt ? ytPlayer : isExt ? extPlayer : isLocal ? localPlayer : htmlPlayer;
   player.load(media);
 }
 
@@ -142,13 +306,13 @@ const nowShowing = (() => {
   logo.onerror = () => el.classList.remove('hasLogo');
   async function load(media) {
     art = null; forUrl = media?.url || null; fill();
-    if (!media || !['file', 'hls'].includes(media.type)) return;
+    if (!media || !['file', 'hls', 'local'].includes(media.type)) return;
     const url = media.url, key = keyOf(url);
     let got;
     try { const c = JSON.parse(localStorage.getItem(key)); if (c && Date.now() - c.at < (c.art ? WEEK : WEEK / 7)) got = c.art; } catch {}
     if (got === undefined) {
       try {
-        const r = await fetch('/artwork?url=' + encodeURIComponent(url));
+        const r = await fetch(media.type === 'local' ? '/artwork?name=' + encodeURIComponent(media.name) : '/artwork?url=' + encodeURIComponent(url));
         const d = await r.json();
         got = d.art || (d.guess ? { title: d.guess.title, year: d.guess.year ? String(d.guess.year) : '' } : null);
         if (r.ok && !d.off) localStorage.setItem(key, JSON.stringify({ at: Date.now(), art: got }));
@@ -161,7 +325,7 @@ const nowShowing = (() => {
   // Show while: nothing is playing, or the room is held for someone buffering. Hide at once on play;
   // appear after a short beat so a quick pause/seek does not flash the card.
   function tick() {
-    const want = !!art && player === htmlPlayer && !!roomState && (!roomState.playing || roomState.held || lastBufReport) && !$('#leader:not([hidden])');
+    const want = !!art && (player === htmlPlayer || (player === localPlayer && !!own.file)) && !!roomState && (!roomState.playing || roomState.held || lastBufReport) && !$('#leader:not([hidden])');
     if (!want) { wantSince = 0; el.classList.remove('show'); return; }
     if (!wantSince) wantSince = Date.now();
     if (Date.now() - wantSince < 450 && player.time() > 1) return;
@@ -314,8 +478,9 @@ function bufTick() {
   if (!player || !roomState) return;
   const raw = player.buffering();
   if (raw) {
+    const want = raw === 'pick' ? 'pick' : true; // 'pick': still opening their own copy of a local file
     if (!bufSince) bufSince = Date.now();
-    if (!lastBufReport && Date.now() - bufSince > 300) { lastBufReport = true; socket.emit('buffering', true); }
+    if (lastBufReport !== want && (want === 'pick' || Date.now() - bufSince > 300)) { lastBufReport = want; socket.emit('buffering', want); }
   } else {
     bufSince = 0;
     if (lastBufReport) { lastBufReport = false; socket.emit('buffering', false); }
@@ -465,7 +630,10 @@ function updateStatus() {
   const s = roomState;
   const ov = $('#overlayStatus');
   if (s?.held) {
-    const msg = 'Waiting for ' + s.bufferingNames.join(', ') + ' (buffering)…';
+    const parts = [];
+    if (s.pickingNames?.length) parts.push(s.pickingNames.join(', ') + ' to open the file');
+    if (s.bufferingNames.length) parts.push(s.bufferingNames.join(', ') + ' (buffering)');
+    const msg = 'Waiting for ' + parts.join(' and ') + '…';
     ov.textContent = msg; ov.classList.add('show'); setStatus(''); // said once, on the video
   } else {
     ov.classList.remove('show');
@@ -2168,7 +2336,13 @@ window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault()
 window.addEventListener('drop', (e) => {
   if (!hasFiles(e)) return;
   e.preventDefault(); dragDepth = 0; $('#dropZone').hidden = true;
-  if (!$('#app').hidden) loadSubFile(e.dataTransfer.files[0]);
+  if ($('#app').hidden) return;
+  const f = e.dataTransfer.files[0];
+  if (!LOCAL.isVideo(f)) return loadSubFile(f);
+  // a video: my copy of the room's file if I haven't opened it yet, otherwise a new video for the room
+  const item = [...e.dataTransfer.items].find((i) => i.kind === 'file');
+  const mine = player === localPlayer && !own.file;
+  (item ? LOCAL.fromDrop(item) : Promise.resolve(f)).then((file) => (mine ? ownOpen(file) : loadLocalFile(file)));
 });
 
 

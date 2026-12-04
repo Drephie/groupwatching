@@ -403,10 +403,16 @@ body.fs.idle #controls, body.fs.idle #status { opacity: 0; }
 body.fs.idle { cursor: none; }
 
 /* extension mode: video plays in the viewer's own streaming tab */
-#extPanel { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; padding: 24px; text-align: center; background: var(--panel); }
-#extPanel .msg { white-space: pre-line; max-width: 520px; line-height: 1.6; color: var(--muted); }
-#extPanel .msg b { color: var(--text); }
-#extPanel .btns { display: flex; gap: 8px; }
+#extPanel, #localPanel { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; padding: 24px; text-align: center; background: var(--panel); }
+#extPanel .msg, #localPanel .msg { white-space: pre-line; max-width: 520px; line-height: 1.6; color: var(--muted); }
+#extPanel .msg b, #localPanel .msg b { color: var(--text); }
+#localPanel[hidden] { display: none; }
+#localPanel { background: #000; } /* the stage stays black */
+#localPanel .msg { color: #a7adb8; }
+#localPanel .msg b { color: #eef2fb; display: block; font-size: 17px; margin-bottom: 4px; overflow-wrap: anywhere; }
+#localPanel .err { color: var(--danger, #ff8a8a); }
+#localPanel .hint { color: #8b8f98; }
+#extPanel .btns, #localPanel .btns { display: flex; gap: 8px; }
 #extPanel code { font: 12.5px var(--mono); background: var(--btn); padding: 2px 6px; border-radius: var(--r-sm); }
 
 /* ---------- settings dialog: tabs (lil guy / room), live preview on the left ---------- */
@@ -771,7 +777,7 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 @keyframes sdkFlash { 0%, 60% { background: color-mix(in srgb, #ff4d4d 55%, transparent); } }
 .sdkGrid.over { opacity: .55; }
 /* maple: the stage is black, so games use dark lane wood instead of the light theme panels */
-[data-theme="maple"] :is(#empty .game, #gameTabs, #gamePick) { --panel: #2a1d12; --panel2: #33241a; --input: #33241a; --btn: #3a2a1c; --btn-hover: #4a3524;
+[data-theme="maple"] :is(#empty .game, #gameTabs, #gamePick, #localPanel) { --panel: #2a1d12; --panel2: #33241a; --input: #33241a; --btn: #3a2a1c; --btn-hover: #4a3524;
   --border: #3d2c1d; --border2: #5a4128; --text: #f6e9d2; --muted: #c4a988; --bg: #1c130b; --accent: #a8dcc0; --accent2: #c9ecd9; --on-accent: #10261c; color: var(--text); }
 /* checkers */
 .ckBoard { --s: min(440px, calc(100cqh - 110px)); width: var(--s); height: var(--s); display: grid; grid-template-columns: repeat(8, 1fr); border: 2px solid var(--border2); border-radius: var(--r); overflow: hidden; }
