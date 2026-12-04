@@ -61,7 +61,7 @@ function galaSvg(title, hideBrand) {
     <text x="92" y="${yEnd + 62}" font-family="Poiret One" font-size="22" letter-spacing="4" fill="${muted}">${hideBrand ? 'COME WATCH TOGETHER' : 'COME WATCH TOGETHER ON GROUPWATCHING'}</text>
     <g transform="translate(965 128)">
       <g fill="none" stroke="${gold}" stroke-width="2"><path opacity=".55" d="M0 240L-210 240M0 240L-194 160M0 240L-150 86M0 240L-80 38M0 240L0 20M0 240L80 38M0 240L150 86M0 240L194 160M0 240L210 240"/><path d="M-160 240a160 160 0 0 1 320 0"/></g>
-      <g transform="translate(-63 76) scale(1.8)"><path fill="${gold}" d="M35 4c7 0 11 5 11 12 0 5-3 9-4.5 12-.6 2-.5 4 .7 6C48 39 53 46 53 60v38H17V60c0-14 5-21 10.8-26 1.2-2 1.3-4 .7-6C27 25 24 21 24 16c0-7 4-12 11-12zM14 98h42v10H14zM8 108h54v14H8zM2 122h66v12H2z"/></g>
+      <g transform="translate(-48 71) scale(1.6)"><path fill="${gold}" d="M30 3.5c3 0 5.2 2.9 5.2 6.5s-2.2 6.5-5.2 6.5-5.2-2.9-5.2-6.5 2.2-6.5 5.2-6.5zM28.4 16.5h3.2l.4 2.6c3.6.4 6.6 1.4 7.6 3 .8 1.3.6 3.6.2 6.2l-1.6 10.4c-.4 3.2-1 6-1.6 8.2l-.8 9.6c.8 3.4 1 6.6.6 10l-1.6 16-1 15.5H26.2l-1-15.5-1.6-16c-.4-3.4-.2-6.6.6-10l-.8-9.6c-.6-2.2-1.2-5-1.6-8.2l-1.6-10.4c-.4-2.6-.6-4.9.2-6.2 1-1.6 4-2.6 7.6-3zM21.5 98h17v4h-17zM19 102h22v38H19zM14 140h32v7H14zM10 147h40v7H10z"/><path fill="none" stroke="#8f733b" stroke-width=".9" stroke-linecap="round" d="M22.2 23.5l1.6 12.5M37.8 23.5l-1.6 12.5M22.8 35.6l12.6 5.6M37.2 35.6l-12.6 5.6M30 68v30M19 110h22M19 132h22"/></g>
     </g>
     ${tuxGuy(88, 440, 1.5, '#ffc53d', 'happy')}${tuxGuy(178, 432, 1.6, '#ff4d5e', 'dots')}${tuxGuy(272, 442, 1.45, '#35c8ff', 'happy')}
   </svg>`;
