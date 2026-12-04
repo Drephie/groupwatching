@@ -19,7 +19,7 @@
     })();
   </script>
 </head>
-<body>
+<body class="noMedia">
   <!-- UI icons (stroke, 24px grid). Used as <svg class="i"><use href="#i-name"/></svg> -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></symbol>
@@ -132,11 +132,13 @@
             <div id="sudoku" class="game" hidden>
               <div class="sdkGrid" id="sdkGrid" tabindex="0" role="grid" aria-label="Shared sudoku: pick a cell, then type a number"></div>
               <div class="sdkSide">
-                <div class="sdkLives" id="sdkLives" aria-live="polite"></div>
                 <div class="sdkPad" id="sdkPad"></div>
                 <div class="seg" id="sdkLevel" role="group" aria-label="Difficulty"><button type="button" data-l="easy">Easy</button><button type="button" data-l="medium">Medium</button><button type="button" data-l="hard">Hard</button></div>
                 <button type="button" id="sdkNew">New puzzle</button>
-                <p class="sdkInfo" id="sdkInfo"></p>
+                <div class="sdkRule">
+                  <div class="sdkLives" id="sdkLives" aria-live="polite"></div>
+                  <p class="sdkInfo" id="sdkInfo"></p>
+                </div>
               </div>
             </div>
             <div id="checkers" class="game" hidden>

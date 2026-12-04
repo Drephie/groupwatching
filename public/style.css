@@ -7,17 +7,18 @@
 /* ---------- room themes: bowling night (picked per room, applied for everyone) ----------
    Strike: score-monitor navy + amber LED (default). Cosmic: blacklight bowling. Arcade: teal carpet + orange.
    Diner: cherry booth + mint. Maple: lane wood, the one light theme.
-   Dark-theme accents are pale, lit tones (a lamp's hot core), kept apart from the ten saturated person colours. */
+   Dark-theme accents are near-white lit tones (a lamp's hot core) with only a tint of the theme; Maple's is deep lane-marking green.
+   Neither can be mistaken for one of the ten saturated person colours. */
 :root, [data-theme="strike"] { --bg: #0b1222; --panel: #111a2e; --panel2: #152039; --head: #0e1628; --head2: #131d33; --input: #17223b;
-  --border: #1f2c48; --border2: #2c3d61; --btn: #1a2540; --btn-hover: #233154; --text: #eef2fb; --muted: #95a2c0; --accent: #ffe09a; --accent2: #fff0c9; --on-accent: #2a1a00; }
+  --border: #1f2c48; --border2: #2c3d61; --btn: #1a2540; --btn-hover: #233154; --text: #eef2fb; --muted: #95a2c0; --accent: #fff1d0; --accent2: #ffe09a; --on-accent: #2a1a00; }
 [data-theme="cosmic"] { --bg: #0e0a1c; --panel: #160f2c; --panel2: #1b1336; --head: #120c24; --head2: #181030; --input: #1d1538;
-  --border: #2a1f4d; --border2: #3b2c6b; --btn: #211843; --btn-hover: #2c2058; --text: #f2edff; --muted: #a79bd0; --accent: #ffb5e3; --accent2: #b8f6ff; --on-accent: #2b0019; }
+  --border: #2a1f4d; --border2: #3b2c6b; --btn: #211843; --btn-hover: #2c2058; --text: #f2edff; --muted: #a79bd0; --accent: #ffe3f4; --accent2: #b8f6ff; --on-accent: #2b0019; }
 [data-theme="arcade"] { --bg: #06201f; --panel: #0a2a29; --panel2: #0d3231; --head: #082524; --head2: #0c2d2c; --input: #0f3534;
-  --border: #154443; --border2: #1f5a58; --btn: #11393a; --btn-hover: #18494a; --text: #e8fbf7; --muted: #8cbcb4; --accent: #ffc59c; --accent2: #ffdec4; --on-accent: #2b1000; }
+  --border: #154443; --border2: #1f5a58; --btn: #11393a; --btn-hover: #18494a; --text: #e8fbf7; --muted: #8cbcb4; --accent: #ffe8d6; --accent2: #ffc59c; --on-accent: #2b1000; }
 [data-theme="diner"] { --bg: #1a0a0e; --panel: #241015; --panel2: #2b131a; --head: #1f0c11; --head2: #271117; --input: #2f141c;
-  --border: #3d1a24; --border2: #572533; --btn: #33161f; --btn-hover: #431d29; --text: #fdeef0; --muted: #c99ca5; --accent: #a8f3da; --accent2: #ffc4ce; --on-accent: #00261a; }
+  --border: #3d1a24; --border2: #572533; --btn: #33161f; --btn-hover: #431d29; --text: #fdeef0; --muted: #c99ca5; --accent: #dcfff3; --accent2: #ffc4ce; --on-accent: #00261a; }
 [data-theme="maple"] { --bg: #ecd6ae; --panel: #f7ead0; --panel2: #f1dfbd; --head: #e4c99b; --head2: #e9d2a8; --input: #fbf3e2;
-  --border: #d8bb8a; --border2: #b8935c; --btn: #e2c696; --btn-hover: #d9b981; --text: #2a1a0c; --muted: #5e4329; --accent: #c8102e; --accent2: #a50d26; --on-accent: #ffffff; }
+  --border: #d8bb8a; --border2: #b8935c; --btn: #e2c696; --btn-hover: #d9b981; --text: #2a1a0c; --muted: #5e4329; --accent: #1f4d3a; --accent2: #173b2c; --on-accent: #ffffff; }
 
 @font-face { font-family: "Bowlby One"; font-style: normal; font-weight: 400; font-display: swap;
   src: url("fonts/bowlby-one-400-latin.woff2") format("woff2"); }
@@ -149,7 +150,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--ring);
 #app { height: 100%; display: flex; flex-direction: column; }
 #bar { display: flex; gap: 8px; align-items: center; height: 56px; padding: 0 12px 0 16px; background: var(--head); border-bottom: 1px solid var(--border); }
 .titleBox { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-right: 8px; }
-#siteTitle { font: 800 28px/1.1 var(--ui); letter-spacing: -.02em; max-width: 30vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#siteTitle { font: 800 28px/1.1 var(--ui); letter-spacing: -.02em; max-width: 22vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #brand { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .loadBox { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 120px; max-width: 760px; margin: 0 auto; padding: 3px;
   background: var(--input); border: 1px solid var(--border2); border-radius: 10px; transition: border-color 150ms var(--ease); }
@@ -273,8 +274,14 @@ button.tog.dev:not(.on) .ico::after { content: ''; position: absolute; left: 50%
   font-size: 13px; background: #000b; backdrop-filter: blur(8px); border: 1px solid #ffffff1a; display: none; }
 #overlayStatus.show { display: block; }
 
+/* Chat / Call toggles live in the top bar; the player bar repeats them only in fullscreen, where the top bar is hidden */
+#controls button.tog[data-show] { display: none; }
+body.fs #controls button.tog[data-show] { display: inline-flex; }
 #controls { display: flex; gap: 6px; align-items: center; height: 52px; flex: none; padding: 0 10px; background: var(--head); border-top: 1px solid var(--border); color: var(--text); }
 #playBtn { width: 36px; height: 36px; padding: 0; border-radius: 50%; }
+/* nothing loaded: the player bar rests, so the stage's one action leads */
+body.noMedia #playBtn { background: var(--btn); color: var(--muted); }
+body.noMedia #controls > :is(#timeLabel, #seek, .volBox, #ccBtn) { opacity: .45; }
 #playBtn svg.i { fill: currentColor; stroke: none; width: 16px; height: 16px; }
 #timeLabel { font: 12px var(--ui); color: var(--muted); min-width: 96px; padding: 0 4px; font-variant-numeric: tabular-nums; }
 #seek { flex: 1; min-width: 60px; }
@@ -300,6 +307,7 @@ button.tog.dev:not(.on) .ico::after { content: ''; position: absolute; left: 50%
 #emojiBtn { width: 30px; height: 30px; }
 #emojiBtn.on { background: var(--btn); color: var(--text); }
 #chatForm .send { width: 30px; height: 30px; padding: 0; border-radius: 7px; }
+#chatForm:has(#chatIn:placeholder-shown) .send { background: transparent; color: var(--muted); }
 #chatForm .send svg.i { width: 16px; height: 16px; }
 #emojiPop { position: absolute; left: 8px; right: 8px; bottom: 54px; max-height: 260px; overflow-y: auto; z-index: 30; padding: 8px;
   background: var(--panel); border: 1px solid var(--border2); border-radius: var(--r-lg); box-shadow: 0 16px 40px -8px #000b; scrollbar-width: thin; }
@@ -581,7 +589,10 @@ html.noMobile #noMobile { position: fixed; inset: 0; z-index: 1000; display: gri
 .hVol { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; margin-left: 6px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .hVol .hl { color: var(--muted); white-space: nowrap; }
 .hVol input { width: 84px; }
-#micVolPct { min-width: 34px; }
+#micVolPct { min-width: 34px; opacity: 0; transition: opacity 150ms var(--ease); }
+#micVolBox:is(:hover, :focus-within) #micVolPct { opacity: 1; }
+/* your own mic and camera on the left, what you hear on the right of a rule */
+#callVolBox { margin-left: 4px; padding-left: 14px; border-left: 1px solid var(--border2); border-radius: 0; }
 /* each person's volume, on their tile (hover) */
 .tileVol { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 2px 10px;
   border-radius: 999px; background: #000b; backdrop-filter: blur(6px); color: #fff; opacity: 0; pointer-events: none; transition: opacity 150ms var(--ease); }
@@ -660,21 +671,27 @@ body.mirror .tile.me video { transform: scaleX(-1); }
 .sdkInfo.result { font: 400 22px/1.1 var(--display); color: #ececee; text-wrap: balance; }
 @container (max-height: 380px) { #empty .game .sdkSide, #empty .game .ttCol { display: none; } }
 @container (max-height: 230px) { #empty .game, #gameTabs { display: none; } }
+/* the tab bar stays at one height whichever game is open; boards centre in the space below */
+#empty > #gameTabs { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 2; }
+#empty.playing { padding-top: 64px; }
 #gameTabs { display: flex; gap: 4px; pointer-events: auto; padding: 3px; border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--border2); }
 #gameTabs button { height: 28px; padding: 0 14px; border-radius: var(--r); border: none; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; }
-#gameTabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent, #111); }
-.sdkLives { display: flex; gap: 6px; align-items: center; min-height: 26px; }
+/* selected = tonal fill, text colour and a 2px accent underline (same as the settings tabs); accent fills are for actions */
+#gameTabs button[aria-selected="true"] { background: var(--btn-hover); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+/* lives sit with the rule that explains them */
+.sdkRule { display: grid; gap: 6px; padding-top: 4px; }
+.sdkLives { display: flex; gap: 6px; align-items: center; min-height: 26px; color: #ececee; }
 .sdkLives svg { width: 20px; height: 26px; transition: opacity 200ms, transform 200ms; }
 .sdkLives svg.lost { opacity: .18; transform: scale(.8) rotate(-18deg); }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--border2); }
 .seg button { height: 28px; padding: 0 8px; font-size: 11.5px; border: none; background: transparent; color: var(--muted); border-radius: calc(var(--r) - 2px); }
-.seg button.on { background: var(--accent); color: var(--on-accent, #111); font-weight: 700; }
+.seg button.on { background: var(--btn-hover); color: var(--text); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
 .sdkGrid .c.flash { animation: sdkFlash 700ms var(--ease); }
 @keyframes sdkFlash { 0%, 60% { background: color-mix(in srgb, #ff4d4d 55%, transparent); } }
 .sdkGrid.over { opacity: .55; }
 /* maple: the stage is black, so games use dark lane wood instead of the light theme panels */
 [data-theme="maple"] :is(#empty .game, #gameTabs, #gamePick) { --panel: #2a1d12; --panel2: #33241a; --input: #33241a; --btn: #3a2a1c; --btn-hover: #4a3524;
-  --border: #3d2c1d; --border2: #5a4128; --text: #f6e9d2; --muted: #c4a988; --bg: #1c130b; color: var(--text); }
+  --border: #3d2c1d; --border2: #5a4128; --text: #f6e9d2; --muted: #c4a988; --bg: #1c130b; --accent: #a8dcc0; --accent2: #c9ecd9; --on-accent: #10261c; color: var(--text); }
 /* checkers */
 .ckBoard { --s: min(440px, calc(100cqh - 110px)); width: var(--s); height: var(--s); display: grid; grid-template-columns: repeat(8, 1fr); border: 2px solid var(--border2); border-radius: var(--r); overflow: hidden; }
 .ckBoard .q { position: relative; display: grid; place-items: center; background: color-mix(in srgb, var(--panel) 84%, var(--text)); }
@@ -773,7 +790,8 @@ kbd.wide { min-width: 48px; }
 /* ---------- empty stage background: a projector in the corner, its beam across the stage, dust drifting in the light ---------- */
 .emptyBg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 #empty > :not(.emptyBg) { position: relative; z-index: 1; }
-#empty.playing .emptyBg, #empty.picking .emptyBg { opacity: .3; transition: opacity 300ms var(--ease); }
+#empty .emptyBg { transition: opacity 300ms var(--ease); }
+#empty.playing .emptyBg, #empty.picking .emptyBg { opacity: 0; }
 .beamGlow { position: absolute; inset: 0; filter: blur(14px); }
 .beam { position: absolute; inset: 0; clip-path: polygon(3% 6%, 7% 2%, 100% 38%, 100% 100%, 62% 100%);
   background: linear-gradient(118deg, rgb(var(--beam) / .4), rgb(var(--beam) / .14) 45%, transparent 85%); opacity: .6; }
@@ -783,8 +801,9 @@ kbd.wide { min-width: 48px; }
 [data-theme="arcade"] #empty { --beam: 206 255 244; }
 .beamDust { position: absolute; inset: 0; clip-path: polygon(3% 6%, 7% 2%, 100% 38%, 100% 100%, 62% 100%); }
 .beamDust i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: rgb(var(--beam)); opacity: .5; }
-.projector { position: absolute; left: 1.5%; top: -10px; width: 72px; height: 46px; border-radius: 0 0 10px 10px; background: #0c0c0f; border: 1px solid #ffffff1c; border-top: 0; }
-.projector span { position: absolute; right: 8px; bottom: 6px; width: 14px; height: 14px; border-radius: 50%; background: rgb(var(--beam)); box-shadow: 0 0 18px 6px rgb(var(--beam) / .6); }
+/* the projector is just its lens: a dark ring with the lamp glowing inside, where the beam starts */
+.projector { position: absolute; left: 2.2%; top: 16px; width: 28px; height: 28px; border-radius: 50%; background: #0c0c0f; box-shadow: inset 0 0 0 2px #ffffff26, 0 0 0 4px #0c0c0f; }
+.projector span { position: absolute; inset: 7px; border-radius: 50%; background: rgb(var(--beam)); box-shadow: 0 0 18px 6px rgb(var(--beam) / .6); }
 @media (prefers-reduced-motion: no-preference) {
   .beamDust i { animation: dust var(--d) ease-in-out var(--dl) infinite alternate; }
   .beam { animation: flicker 7s steps(1) infinite; }
@@ -802,7 +821,8 @@ kbd.wide { min-width: 48px; }
   --red: #8e1b22; --display: 'Poiret One', var(--ui); --label: 'Jost', var(--ui); --r-sm: 2px; --r: 2px; --r-lg: 3px; --r-xl: 4px; }
 [data-theme="gala"] * { --tint: transparent; }
 /* labels: tracked caps */
-[data-theme="gala"] :is(#bar .barRight button:not(.icon), #loadBtn, #playGameBtn, #joinBtn, .winHead > .wt, #pickBack, .tile .lbl) {
+[data-theme="gala"] :is(#bar .barRight button:not(.icon), #loadBtn, #playGameBtn, #joinBtn, .winHead > .wt, #pickBack, .tile .lbl,
+  .setTabs [role=tab], #gameTabs button, .seg button, .winHead button:not(.icon), #empty .game button:not(.sdkPad button), dialog :is(.setFoot, .guyExtras) button, dialog.small button) {
   font: 500 12px/1 var(--label); letter-spacing: .2em; text-transform: uppercase; }
 [data-theme="gala"] #bar { border-bottom-color: color-mix(in srgb, var(--accent) 70%, transparent); }
 [data-theme="gala"] #siteTitle { font: 400 27px/1.1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
@@ -818,6 +838,10 @@ kbd.wide { min-width: 48px; }
 [data-theme="gala"] .tile { border-radius: 2px; }
 /* call tiles: the name is plain gold-tinted text on the picture, no plate */
 [data-theme="gala"] .tile .lbl, [data-theme="gala"] .tile:not(.incall) .lbl { height: 26px; padding: 0 9px; background: linear-gradient(transparent, #000a); color: #f3ead6; font-size: 11px; text-shadow: 0 1px 2px #000; }
+/* dialog titles in the deco face */
+[data-theme="gala"] dialog h2 { font: 400 22px/1.2 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+/* the lil guy stands a little lower, so hats clear the name band */
+[data-theme="gala"] .tile .avatar { top: 26px; }
 /* the name sits top-left like a credit, clear of the tuxedo's white shirt */
 [data-theme="gala"] .tile .lbl, [data-theme="gala"] .tile:not(.incall) .lbl { top: 0; bottom: auto; height: 34px; align-items: flex-start; padding-top: 9px; padding-right: 36px;
   background: linear-gradient(#000c, transparent); }

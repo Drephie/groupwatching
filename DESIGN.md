@@ -14,8 +14,8 @@ colors:
   tonal-button-hover: "#233154"
   chalk-text: "#eef2fb"
   muted-slate: "#95a2c0"
-  amber-led: "#ffe09a"
-  amber-led-soft: "#fff0c9"
+  amber-led: "#fff1d0"
+  amber-led-soft: "#ffe09a"
   on-amber: "#2a1a00"
   stage-black: "#000000"
   plate-ink: "#14101c"
@@ -192,12 +192,12 @@ Density is that of a working tool: 32px controls, 36px window heads, a 56px top 
 
 ## Colors
 
-A dark, tinted lane-night ground per theme with one pale LED accent and a softer second accent, against which ten loud ball colours mark the people. Dark-theme accents are pale, lit tones (a lamp's hot core) so they never match a person colour by hue and value.
+A dark, tinted lane-night ground per theme with one pale LED accent and a softer second accent, against which ten loud ball colours mark the people. Dark-theme accents are near-white lit tones (a lamp's hot core) with only a tint of the theme; Maple's is a deep lane-marking green. Neither can be mistaken for a person colour.
 
 The frontmatter records Strike, the default theme. Each theme defines the same 15 roles (`--bg`, `--panel`, `--panel2`, `--head`, `--head2`, `--input`, `--border`, `--border2`, `--btn`, `--btn-hover`, `--text`, `--muted`, `--accent`, `--accent2`, `--on-accent`) in `public/style.css`; new UI must use the roles, never a theme's literal hex.
 
 ### Primary
-- **Amber LED** (Strike `--accent`, pale cream amber): the score-monitor light, spent only on actions. Primary buttons (Load, Save), the play button, the send button, focus rings, the selected theme outline, the active settings tab underline, input focus borders.
+- **Amber LED** (Strike `--accent`, near-white warm light): the score-monitor light, spent only on actions. Primary buttons (Load, Save), the play button, the send button, focus rings, the selected theme outline, the active settings tab underline, input focus borders.
 - **Soft Amber** (Strike `--accent2`): the "lit" read of the accent. Small confirmations (Copied), subtitle ticks, gutter hover lines, the fallback name colour.
 
 ### Secondary: the person colours
@@ -220,18 +220,18 @@ The frontmatter records Strike, the default theme. Each theme defines the same 1
 
 | Theme | Ground (`--bg`) | Panel | Text | Muted | Accent | Accent 2 | On accent |
 |---|---|---|---|---|---|---|---|
-| Cosmic (blacklight) | #0e0a1c | #160f2c | #f2edff | #a79bd0 | #ffb5e3 | #b8f6ff | #2b0019 |
-| Arcade (teal carpet) | #06201f | #0a2a29 | #e8fbf7 | #8cbcb4 | #ffc59c | #ffdec4 | #2b1000 |
-| Diner (cherry booth, mint) | #1a0a0e | #241015 | #fdeef0 | #c99ca5 | #a8f3da | #ffc4ce | #00261a |
-| Maple (lane wood, light) | #ecd6ae | #f7ead0 | #2a1a0c | #5e4329 | #c8102e | #a50d26 | #ffffff |
+| Cosmic (blacklight) | #0e0a1c | #160f2c | #f2edff | #a79bd0 | #ffe3f4 | #b8f6ff | #2b0019 |
+| Arcade (teal carpet) | #06201f | #0a2a29 | #e8fbf7 | #8cbcb4 | #ffe8d6 | #ffc59c | #2b1000 |
+| Diner (cherry booth, mint) | #1a0a0e | #241015 | #fdeef0 | #c99ca5 | #dcfff3 | #ffc4ce | #00261a |
+| Maple (lane wood, light) | #ecd6ae | #f7ead0 | #2a1a0c | #5e4329 | #1f4d3a | #173b2c | #ffffff |
 | Gala Night (secret, rooms named "oscar") | #0b0a09 | #110f0c | #f3ead6 | #a3967c | #d4b26a | #e3c98c | #1a1206 |
 
-Gala Night is a secret sixth theme with its own type (Poiret One display, Jost tracked caps for labels at 12px minimum), 2-4px radii, flat gold, and a red (#8e1b22) Roll film button.
+Gala Night is a secret sixth theme with its own type (Poiret One display and dialog titles, Jost tracked caps at 12px minimum for every label and text button, games and dialogs included), 2-4px radii, flat gold, a red (#8e1b22) Roll film button and a polished gold award statuette. Tile names sit top-left like credits; the lil guy stands lower so hats clear them.
 
 ### Named Rules
 **The One Colour, Four Places Rule.** A person's ball colour is their name in chat, their tile outline, their plate and their lil guy's body. Never introduce a fifth meaning for it, and never give a person a second colour.
 
-**The People Are Loud, Controls Are Not Rule.** Ball colours belong to people only. Controls use the theme's tonal roles; the accent is spent on actions only, never on panel toggles or slider fills. A theme accent must never sit near a ball colour in hue and value. Game pieces use neutral inks (crimson #c42a3c and ivory #f1ead8), not ball colours.
+**The People Are Loud, Controls Are Not Rule.** Ball colours belong to people only. Controls use the theme's tonal roles; the accent is spent on actions only, never on panel toggles, slider fills or selected states. Selected tabs and segments are a tonal fill, text colour and a 2px accent underline, like the settings tabs. A theme accent must never sit near a ball colour in hue and value. Game pieces use neutral inks (crimson #c42a3c and ivory #f1ead8), not ball colours.
 
 **The Maple Exception Rule.** Maple is the one light theme. Person colours are too pale to read as text on it, so chat names are ink with an 8px dot in the person colour. The stage stays black, so games on it use a dark lane-wood surface (#2a1d12) instead of Maple's light panels.
 
@@ -298,7 +298,7 @@ Three styles, one motion: everything steps up 1px on hover (fine pointers only) 
 - **Icon:** 32px square, transparent, muted; hover fills tonal and brightens to text.
 - **Toggle (Chat / Call):** off is transparent with a rule border and muted text; on is the tonal fill with a strong rule border and text colour. No accent.
 - **Mic / Camera (call head):** icon plus word. Off is a solid tonal button with the icon struck through; on is lit (hover fill, 45% text border).
-- **Play:** 36px circle, primary colours, filled glyph.
+- **Play:** 36px circle, primary colours, filled glyph. With nothing loaded it rests tonal and the player bar dims to 45%, so the stage's one action leads. Send is a quiet icon until there is text. The player bar repeats the Chat / Call toggles only in fullscreen.
 - **Leave call:** tonal at rest; on hover turns red with white text.
 
 ### Inputs / Fields

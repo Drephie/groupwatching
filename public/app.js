@@ -94,6 +94,7 @@ function switchMedia(media) {
   lastBufReport = false; bufSince = 0;
   if (player) player.unload();
   $('#empty').style.display = media ? 'none' : '';
+  document.body.classList.toggle('noMedia', !media);
   $('#extPanel').hidden = true;
   if (!media) { player = null; return; }
   const isYt = media.type === 'youtube', isExt = media.type === 'ext';
@@ -2032,7 +2033,7 @@ function sdkRender() {
   });
   const lv = $('#sdkLives');
   lv.classList.toggle('over', SDK.over);
-  lv.innerHTML = [0, 1, 2].map((k) => PIN_ICON.replace('<svg ', `<svg class="${k < SDK.lives ? '' : 'lost'}" style="color:var(--accent)" `)).join('');
+  lv.innerHTML = [0, 1, 2].map((k) => PIN_ICON.replace('<svg ', `<svg class="${k < SDK.lives ? '' : 'lost'}" `)).join('');
   lv.setAttribute('aria-label', `${SDK.lives} lives left`);
   $('#sdkLevel').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.l === sdkPick));
   const filled = vals.filter(Boolean).length;
