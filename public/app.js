@@ -333,7 +333,7 @@ const nowShowing = (() => {
     el.querySelector('.nsMeta').textContent = [art.year, roomState.held || lastBufReport ? 'Loading…' : started ? 'Paused at ' + fmt(player.time()) : 'Starts when someone presses play'].filter(Boolean).join('  ·  ');
     el.classList.add('show');
   }
-  return { load, tick, title: () => (art?.title ? art.title + (art.year ? ` (${art.year})` : '') : '') };
+  return { load, tick, title: () => (art?.title ? art.title + (art.year ? ` (${art.year})` : '') : ''), art: () => art };
 })();
 
 // ======================================================================
@@ -2212,7 +2212,8 @@ function osGuessQuery() {
   if (!m) return '';
   if (m.type === 'youtube') return yt?.getVideoData?.().title || '';
   try {
-    const last = decodeURIComponent(new URL(m.url).pathname.split('/').pop() || '');
+    if (m.type === 'screen') return '';
+    const last = m.type === 'local' ? m.name : decodeURIComponent(new URL(m.url).pathname.split('/').pop() || '');
     const stem = last.replace(/\.(mp4|mkv|webm|m4v|mov|m3u8)$/i, '');
     if (stem === last || /^(index|master|playlist|video|stream|output|prog_index)$/i.test(stem)) return '';
     // keep the title (and an SxxEyy), drop the year, resolution and release tags that follow it
@@ -2226,11 +2227,36 @@ function osGuessQuery() {
     return out.join(' ');
   } catch { return ''; }
 }
+// The film the Now showing card recognised (TMDB) beats the file-name guess: search by that film exactly,
+// and for an own-copy file also by its OpenSubtitles hash, so subtitles timed for this very file come first.
+// Opening the search runs it once per video; nothing downloads until someone picks a result (downloads are limited).
+function osExactTitle() {
+  const a = nowShowing.art();
+  return a?.id && roomState?.media && ['file', 'hls', 'local'].includes(roomState.media.type) ? [a.title, a.year].filter(Boolean).join(' ') : '';
+}
+const osHashes = new WeakMap();
+async function osHash(file) {
+  // OpenSubtitles hash: file size + the first and last 64 KB read as 64-bit little-endian numbers, summed (mod 2^64)
+  const n = 65536;
+  if (!file || file.size < n) return null;
+  if (!osHashes.has(file)) osHashes.set(file, (async () => {
+    let h = BigInt(file.size);
+    for (const part of [file.slice(0, n), file.slice(file.size - n)]) {
+      const dv = new DataView(await part.arrayBuffer());
+      for (let i = 0; i < n; i += 8) h = (h + dv.getBigUint64(i, true)) & 0xffffffffffffffffn;
+    }
+    return h.toString(16).padStart(16, '0');
+  })().catch(() => null));
+  return osHashes.get(file);
+}
+let osAutoFor = null;
 function osPrefill() {
   if ($('#osOpen').hidden) return;
-  const g = osGuessQuery();
+  const g = osExactTitle() || osGuessQuery();
   if (g && (!osQ.value.trim() || osQ.value === osGuess)) osQ.value = g;
   osGuess = g;
+  const url = roomState?.media?.url;
+  if (g && osQ.value === g && url && osAutoFor !== url) { osAutoFor = url; osSearch(); }
 }
 function osMsg(text) { osBox.textContent = ''; const p = document.createElement('p'); p.className = 'osMsg'; p.textContent = text; osBox.append(p); }
 function osQuota(q) {
@@ -2249,7 +2275,7 @@ function osMark() {
   }
 }
 let osReq = 0, osLast = 0, osWait = null;
-function osSearch() {
+async function osSearch() {
   const q = osQ.value.trim();
   if (!q) { osQ.focus(); return; }
   // the server takes one search a second; wait out the rest instead of failing
@@ -2260,7 +2286,11 @@ function osSearch() {
   const req = ++osReq;
   osBox.classList.add('loading'); $('#osGo').disabled = true;
   if (!osBox.querySelector('.osItem')) osMsg('Searching…');
-  socket.emit('os-search', { q, lang: osLang.value }, (r) => {
+  // the prefilled film, untouched: search it exactly
+  const exact = q === osGuess && osExactTitle() ? { tmdbId: nowShowing.art().id } : {};
+  if (q === osGuess && roomState?.media?.type === 'local' && own.file) exact.moviehash = await osHash(own.file);
+  if (req !== osReq) return;
+  socket.emit('os-search', { q, lang: osLang.value, ...exact }, (r) => {
     if (req !== osReq) return;
     osBox.classList.remove('loading'); $('#osGo').disabled = false;
     if (r.error) return osMsg(r.error);
@@ -2289,6 +2319,7 @@ function osSearch() {
       const tags = document.createElement('span'); tags.className = 'osTags';
       if (it.hi) { const t = document.createElement('i'); t.textContent = 'SDH'; t.title = 'Includes sound descriptions for deaf and hard of hearing viewers'; tags.append(t); }
       if (it.ai) { const t = document.createElement('i'); t.textContent = 'Machine'; t.title = 'Machine-translated'; tags.append(t); }
+      if (it.fits) { const t = document.createElement('i'); t.textContent = 'Fits your file'; t.title = 'Made for this exact video file, so the timing should match'; tags.append(t); }
       const dl = document.createElement('span'); dl.className = 'osDl'; dl.textContent = osCount(it.downloads); dl.title = `${it.downloads.toLocaleString()} downloads`;
       b.append(tick, n, tags, dl);
       b.onclick = () => osGet(it, b, label);

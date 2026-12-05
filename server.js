@@ -233,11 +233,11 @@ io.on('connection', (socket) => {
 
   // OpenSubtitles: search is free, each download counts against the server's daily limit (cached files don't).
   let osSearchAt = 0, osGetAt = 0;
-  socket.on('os-search', async ({ q, lang } = {}, cb) => {
+  socket.on('os-search', async ({ q, lang, tmdbId, moviehash } = {}, cb) => {
     if (!room || typeof cb !== 'function') return;
     if (Date.now() - osSearchAt < 1000) return cb({ error: 'One search a second, please' });
     osSearchAt = Date.now();
-    cb(await OS.search(q, lang));
+    cb(await OS.search(q, lang, { tmdbId: Number(tmdbId), moviehash: typeof moviehash === 'string' ? moviehash : null }));
   });
   socket.on('os-get', async ({ fileId, name, label, detail } = {}, cb) => {
     if (!room || typeof cb !== 'function') return;

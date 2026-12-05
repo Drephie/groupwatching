@@ -86,11 +86,17 @@ function mapResult(s) {
     downloads: a.download_count || 0,
     hi: !!a.hearing_impaired,
     ai: !!(a.ai_translated || a.machine_translated),
+    fits: !!a.moviehash_match, // made for this exact video file (same size and bytes)
   };
 }
 
-/** Search by title (or a release name). "show s01e02" searches that episode. */
-async function search(q, lang) {
+/**
+ * Search by title (or a release name). "show s01e02" searches that episode.
+ * exact: { tmdbId, moviehash } when the film is known (TMDB match) and/or the file's OpenSubtitles hash is known:
+ * then the search is by that film, and subtitles made for this exact file come first. Searching is free;
+ * only a download counts against the daily limit.
+ */
+async function search(q, lang, exact = {}) {
   if (!enabled()) return { error: 'Subtitle search is not set up on this server' };
   let query = String(q || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120);
   const params = {};
@@ -98,7 +104,9 @@ async function search(q, lang) {
   if (se) { params.season_number = +se[1]; params.episode_number = +se[2]; query = query.replace(se[0], ' ').trim(); }
   if (!query) return { error: 'Type a movie or show name' };
   const lang2 = /^[a-z]{2}(-[a-z]{2})?$/i.test(lang || '') ? lang.toLowerCase() : 'en';
-  Object.assign(params, { languages: lang2, query: query.toLowerCase() });
+  const tmdbId = Number.isSafeInteger(exact.tmdbId) && exact.tmdbId > 0 && !se ? exact.tmdbId : null;
+  const hash = /^[0-9a-f]{16}$/.test(exact.moviehash || '') ? exact.moviehash : null;
+  Object.assign(params, { languages: lang2 }, tmdbId ? { tmdb_id: tmdbId } : { query: query.toLowerCase() }, hash ? { moviehash: hash } : {});
   const cacheKey = JSON.stringify(params);
   const hit = searchCache.get(cacheKey);
   if (hit && Date.now() - hit.at < 10 * 60e3) return { results: hit.results, quota };
@@ -121,7 +129,7 @@ async function search(q, lang) {
       const g = films.get(key); g.total += r.downloads; g.subs.push(r);
     }
     const results = [...films.values()].sort((x, y) => y.score - x.score || y.total - x.total)
-      .flatMap((g) => g.subs.sort((x, y) => x.ai - y.ai || y.downloads - x.downloads)).slice(0, 40);
+      .flatMap((g) => g.subs.sort((x, y) => y.fits - x.fits || x.ai - y.ai || y.downloads - x.downloads)).slice(0, 40);
     searchCache.set(cacheKey, { at: Date.now(), results });
     if (searchCache.size > 200) searchCache.delete(searchCache.keys().next().value);
     return { results, quota };
