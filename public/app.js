@@ -13,30 +13,105 @@ const serverNow = () => Date.now() + clockOffset;
 // only our own controls talk to the server, so programmatic changes never echo.
 // ======================================================================
 const videoEl = $('#video');
-videoEl.addEventListener('error', () => setStatus('Video failed to load: ' + (videoEl.error?.message || 'unsupported or blocked URL')));
+videoEl.addEventListener('error', () => {
+  if (player === htmlPlayer) return linkFailed(); // a link: say why on the stage
+  setStatus('Video failed to load: ' + (videoEl.error?.message || 'unsupported or blocked URL'));
+});
 let hls = null;
+
+// A direct link (.mp4 / .m3u8) that won't play: each viewer's stage says why and what to do instead.
+// The browser fetches the video straight from its site; groupwatching never fetches or relays it,
+// so a site that refuses other pages (signed links, no CORS) can't be fixed from here.
+const vidFail = { on: false, tries: 0 };
+videoEl.addEventListener('playing', () => { vidFail.tries = 0; });
+const hostOfMedia = () => { try { return new URL(roomState?.media?.url).hostname; } catch { return 'the site'; } };
+
+// The native player hides the reason: ask the site once for the first bytes to get its answer.
+async function linkFailed() {
+  if (vidFail.on || !roomState?.media) return;
+  if (videoEl.error?.code === MediaError.MEDIA_ERR_DECODE) return showLinkFail('codec');
+  const url = roomState.media.url;
+  let code = 0;
+  try { const r = await fetch(url, { headers: { Range: 'bytes=0-1' }, cache: 'no-store' }); code = r.status; r.body?.cancel(); } catch {}
+  if (roomState?.media?.url !== url || player !== htmlPlayer) return;
+  showLinkFail(code >= 400 ? code : code ? 'codec' : 0);
+}
+
+// why: an HTTP status, 0 (blocked / unreachable) or 'codec'
+function showLinkFail(why) {
+  vidFail.on = true;
+  hls?.stopLoad();
+  const host = hostOfMedia(), hlsLink = roomState?.media?.type === 'hls';
+  const [title, cause, todo] =
+    why === 401 || why === 403 ? ['The site refused the link', `${host} said no to this link (error ${why}). Links like this are signed for the site’s own page, often for one viewer and a few hours, so they don’t play anywhere else. It can even play for the person who copied it and fail for everyone else.`, 'own']
+    : why === 404 || why === 410 ? ['The link has expired', `${host} says this link no longer exists (error ${why}). Signed stream links stop working after a while.`, 'own']
+    : why === 'codec' ? ['This browser can’t play this video', 'The video arrived but its format isn’t one this browser plays.', 'codec']
+    : why >= 500 ? ['The site isn’t answering', `${host} is having trouble (error ${why}). Try again in a minute.`, 'retry']
+    : ['The site blocks other pages', `${host} doesn’t let other websites play this video, or it can’t be reached from here.`, 'own'];
+  const tip = {
+    own: (hlsLink ? 'Paste the link of the page the film plays on (not the .m3u8), choose ' : 'Paste the page link, choose ') + '“Player: own tab (extension)” and Load. Everyone then plays it in their own tab, still in sync. Or get a fresh link and load that.',
+    codec: 'Try Chrome or Safari, or another version of the video.',
+    retry: '',
+  }[todo];
+  const p = $('#vidErr'), msg = p.querySelector('.msg');
+  const b = document.createElement('b'); b.textContent = title;
+  msg.replaceChildren(b, cause, ...(tip ? [document.createElement('br'), document.createElement('br'), tip] : []));
+  $('#vidErrExt').hidden = todo !== 'own';
+  p.hidden = false;
+  if (lastBufReport) bufTick(); // don't hold the room for a video that can't play here
+}
+function hideLinkFail() { vidFail.on = false; vidFail.tries = 0; $('#vidErr').hidden = true; }
+$('#vidErrRetry').onclick = () => { if (player === htmlPlayer && roomState?.media) { htmlPlayer.load(roomState.media); applyState(roomState, true); } };
+$('#vidErrExt').onclick = () => {
+  $('#modeSel').value = 'ext';
+  const u = $('#urlIn'); u.value = ''; u.placeholder = 'Paste the page link (not the .m3u8), then Load'; u.focus();
+};
+
+// hls.js: retry what can heal (a blip, a 5xx), give up at once on what can't (403/404: refused or expired)
+function onHlsError(h, url, d) {
+  if (!d.fatal || hls !== h || vidFail.on) return;
+  const code = d.response?.code || 0;
+  if (d.type === Hls.ErrorTypes.NETWORK_ERROR) {
+    if (code >= 400 && code < 500) return showLinkFail(code);
+    if (vidFail.tries++ < 3) {
+      return setTimeout(() => {
+        if (hls !== h) return;
+        if (/manifest/i.test(d.details)) h.loadSource(url); else h.startLoad();
+      }, 1500 * vidFail.tries);
+    }
+    return showLinkFail(code);
+  }
+  if (d.type === Hls.ErrorTypes.MEDIA_ERROR && vidFail.tries++ < 2) {
+    if (vidFail.tries === 2) h.swapAudioCodec();
+    return h.recoverMediaError();
+  }
+  showLinkFail(d.type === Hls.ErrorTypes.MEDIA_ERROR ? 'codec' : code);
+}
 
 const htmlPlayer = {
   load(media) {
     if (hls) { hls.destroy(); hls = null; }
-    if (media.type === 'hls' && !videoEl.canPlayType('application/vnd.apple.mpegurl') && window.Hls?.isSupported()) {
-      hls = new Hls();
-      hls.loadSource(media.url);
-      hls.attachMedia(videoEl);
+    hideLinkFail();
+    // hls.js wherever it runs (it reports why a stream fails); the browser's own HLS only as a fallback (iPhone)
+    if (media.type === 'hls' && window.Hls?.isSupported()) {
+      const h = hls = new Hls({ manifestLoadingMaxRetry: 1, levelLoadingMaxRetry: 2, fragLoadingMaxRetry: 3 });
+      h.on(Hls.Events.ERROR, (_, d) => onHlsError(h, media.url, d));
+      h.loadSource(media.url);
+      h.attachMedia(videoEl);
     } else {
       videoEl.src = media.url;
     }
     videoEl.load();
   },
-  unload() { if (hls) { hls.destroy(); hls = null; } videoEl.removeAttribute('src'); videoEl.load(); },
-  play() { return videoEl.play().catch((e) => setStatus('Autoplay blocked — click ▶ once. (' + e.name + ')')); },
+  unload() { hideLinkFail(); if (hls) { hls.destroy(); hls = null; } videoEl.removeAttribute('src'); videoEl.load(); },
+  play() { if (vidFail.on) return Promise.resolve(); return videoEl.play().catch((e) => setStatus('Autoplay blocked — click ▶ once. (' + e.name + ')')); },
   pause() { videoEl.pause(); },
   seek(t) { videoEl.currentTime = t; },
   time() { return videoEl.currentTime || 0; },
   duration() { return videoEl.duration || 0; },
   paused() { return videoEl.paused; },
   // Buffering = not enough data to keep playing (or mid-seek). Works paused too.
-  buffering() { return !!videoEl.currentSrc && !videoEl.error && !videoEl.ended && (videoEl.readyState < 3 || videoEl.seeking); },
+  buffering() { return !vidFail.on && !!videoEl.currentSrc && !videoEl.error && !videoEl.ended && (videoEl.readyState < 3 || videoEl.seeking); },
   setVolume(v) { videoEl.volume = v; },
   setRate(r) { if (videoEl.playbackRate !== r) { videoEl.defaultPlaybackRate = r; videoEl.playbackRate = r; } },
 };

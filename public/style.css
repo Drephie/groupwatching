@@ -279,6 +279,12 @@ button.tog.dev:not(.on) .ico::after { content: ''; position: absolute; left: 50%
 /* Now showing: a video file's film card (TMDB poster + title logo) before play, while paused, while the room buffers.
    The stage is always black, so the card keeps light ink in every theme; its label takes the theme's lit accent. */
 #overlayStatus { z-index: 6; }
+/* a link that won't play: why, and what to do instead (over the black stage, under "Waiting for…") */
+#vidErr { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; padding: 24px; text-align: center; background: #000; }
+#vidErr[hidden] { display: none; }
+#vidErr .msg { max-width: 540px; line-height: 1.6; color: #a7adb8; text-wrap: pretty; }
+#vidErr .msg b { display: block; color: #eef2fb; font-size: 17px; margin-bottom: 6px; }
+#vidErr .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 #nowShowing { --ns: var(--accent); position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; pointer-events: none;
   padding: 0 clamp(28px, 7cqw, 96px); color: #f4f1ea; background: #000; opacity: 0; visibility: hidden;
   transition: opacity 260ms var(--ease), visibility 0s linear 260ms; }
