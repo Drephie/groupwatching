@@ -16,7 +16,7 @@ groupwatching keeps everyone's play, pause and position in sync, with chat and a
 The server holds the playback state and pauses everyone while one person buffers, so nobody drifts. Subscription services (Netflix, Disney+, Prime…) play in each viewer's own tab with their own account through a Chrome extension, so groupwatching never hosts or relays video.
 
 ## Operating Context
-- Desktop and laptop browsers only. Phones and tablets get a "not supported yet" page.
+- Desktop, laptop and tablet browsers. Phones get a "not supported yet" page.
 - Rooms are named and themed per room (the theme applies to everyone in it). No accounts.
 - Each person has a "lil guy": a customizable character shown on their call tile when the camera is off. Its colour is also that person's name colour in chat and their tile outline.
 - Hosted on Render; domain groupwatching.xyz.
